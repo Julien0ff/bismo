@@ -3,7 +3,7 @@
 # « basculer » force l'inverse de ce qu'on voit ; un second appel revient au mode automatique.
 lire() { kreadconfig6 --file kdeglobals --group KDE --key "$1" --default "$2"; }
 fond() { # le fond suit le même choix que les fenêtres
-  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "desktops().forEach(d=>{d.currentConfigGroup=['Wallpaper','org.kde.image','General'];const m=String(d.readConfig('Image')).match(/\\/wallpapers\\/(Bismo[A-Za-z]*)\\//);if(m){d.writeConfig('Image','file:///usr/share/wallpapers/'+m[1]+'/#$1');d.writeConfig('DynamicMode',$2)}})" >/dev/null
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "desktops().forEach(d=>{d.currentConfigGroup=['Wallpaper','org.kde.image','General'];const m=String(d.readConfig('Image')).match(/\\/wallpapers\\/(Bismo[A-Za-z]*)/);if(m){d.writeConfig('Image','file:///usr/share/wallpapers/'+m[1]+'/#$1');d.writeConfig('DynamicMode',$2)}})" >/dev/null
 }
 forcer() { kwriteconfig6 --notify --file kdeglobals --group KDE --key AutomaticLookAndFeel false; plasma-apply-lookandfeel -a "org.bismo.$1"; }
 case "$1" in

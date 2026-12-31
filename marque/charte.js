@@ -1,17 +1,8 @@
 // La charte graphique en une page. Usage : node charte.js (écrit charte.html ; demande rsvg-convert et magick)
-const fs=require('fs'),path=require('path'),os=require('os'),{execFileSync:x}=require('child_process'),{TOUT,cristal,ENCRE}=require('./logo.js');
+const fs=require('fs'),path=require('path'),os=require('os'),{execFileSync:x}=require('child_process'),{TOUT,ENCRE}=require('./logo.js');
 const T=path.join(__dirname,'../theme'),lis=f=>fs.readFileSync(f),uri=(b,t)=>`data:${t};base64,${Buffer.from(b).toString('base64')}`,svgUri=s=>uri(s,'image/svg+xml');
 const img=(k,a='',alt='')=>`<img src="${svgUri(TOUT[k])}" alt="${alt}" ${a}>`;
-// ---- Kubi en entier, sept couches, comme dans le système (theme/kubi/Cristal.qml)
-const CO=[['#ff7cc2','#f0459f'],['#ffd48a','#ffac49'],['#83f7d8','#36d9ad'],['#7fcbff','#369df5'],['#bd9bff','#8653f0'],['#ff7cc2','#f0459f'],['#ffd48a','#ffac49']];
-const YEUX={calme:['M41 46V53M89 46V53',17],content:['M31 56Q42 40 53 56M77 56Q88 40 99 56',11],cache:['M31 50L51 57L31 64M99 50L79 57L99 64',10],regarde:['M31 50L51 57L31 64',10],souci:['M41 48V55M89 48V55',17],dort:['M31 52Q42 63 53 52M77 52Q88 63 99 52',10]};
-const BOUCHE={calme:['M49 82Q65 95 81 82',10],content:['M45 77H85Q83 102 65 102Q47 102 45 77Z',7,1],cache:['M55 87H75',10],regarde:['M55 87H75',10],souci:['M50 94Q65 80 80 94',10],dort:['M65 87V88',14]};
-let n=0;
-function kubi(h,torsion=6){const id='q'+(n++);let d='',s='';CO.forEach(([a,b],i)=>{const w=620*(1-i*.115),o=(620-w)/2,r=w*.14,an=i===6?(h==='souci'?-6:0):(6-i)*torsion;
-d+=`<linearGradient id="${id}${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
-s+=`<g transform="rotate(${an} 310 310)">${i?`<rect x="${o-4}" y="${o-4}" width="${w+8}" height="${w+8}" rx="${r+4}" fill="${ENCRE}" opacity=".12"/>`:''}<rect x="${o}" y="${o}" width="${w}" height="${w}" rx="${r}" fill="url(#${id}${i})"/></g>`});
-const p=([q,e,plein],c=ENCRE)=>`<path d="${q}" stroke-width="${e}" fill="${plein?c:'none'}"/>`;
-return`<svg viewBox="-95 -95 810 810" role="img" aria-label="Kubi"><defs>${d}</defs>${s}<g transform="rotate(${h==='souci'?-6:0} 310 310) translate(214 214) scale(1.477)" stroke="${ENCRE}" stroke-linecap="round" stroke-linejoin="round">${p(YEUX[h])}${h==='regarde'?p(['M89 52V59',17]):''}${p(BOUCHE[h])}</g></svg>`}
+const {kubi}=require('./kubi.js');
 // ---- contrastes calculés
 const lum=h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b},ct=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return((x+.05)/(y+.05)).toFixed(1).replace('.',',')};
 const sw=(nom,hex,role,fg)=>{const f=fg||(+ct(hex,'#ffffff').replace(',','.')>=4.5?'#ffffff':ENCRE);return`<button class="sw" data-h="${hex}" style="background:${hex};color:${f}"><b>${nom}</b><span>${hex}</span><span>${role}</span></button>`};
