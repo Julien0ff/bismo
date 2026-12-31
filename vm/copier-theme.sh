@@ -11,7 +11,7 @@ tar -C "$t/paquet" -cf - avatars | "$d/ssh.sh" 'sudo rm -rf /usr/share/plasma/av
 # vignettes, musique et notes de l'accueil (fabriquées par theme/accueil/ressources.sh)
 tar -C "$t/paquet" -cf - bismo | "$d/ssh.sh" 'sudo tar --no-same-owner -xf - -C /usr/share'
 # quels événements ont un son
-tar -C "$t/reglages" -cf - $(cd "$t/reglages"; ls *.notifyrc kwinrulesrc kwinrc klaunchrc mimeapps.list) | "$d/ssh.sh" 'sudo tar --no-same-owner -xf - -C /etc/xdg'
+tar -C "$t/reglages" -cf - $(cd "$t/reglages"; ls *.notifyrc kwinrulesrc kwinrc klaunchrc kcminputrc mimeapps.list) | "$d/ssh.sh" 'sudo tar --no-same-owner -xf - -C /etc/xdg'
 # Fichiers : réglages de départ, barre d'outils courte, nombre d'éléments sous les dossiers
 tar -C "$t/reglages" -cf - dolphin | "$d/ssh.sh" 'tar -xf - -C /tmp && cd /tmp/dolphin && sudo install -Dm644 dolphinrc /etc/xdg/dolphinrc && sudo install -Dm644 dolphinui.rc /usr/local/share/kxmlgui5/dolphin/dolphinui.rc && sudo install -Dm644 directory /etc/skel/.local/share/dolphin/view_properties/global/.directory && install -Dm644 directory ~/.local/share/dolphin/view_properties/global/.directory; rm -r /tmp/dolphin'
 # animations des fenêtres et des menus
@@ -19,4 +19,4 @@ tar -C "$t/effets" -cf - bismo_fenetres bismo_menus | "$d/ssh.sh" 'sudo mkdir -p
 # animations forcées ici seulement : sans carte graphique, KWin les coupe toutes
 "$d/ssh.sh" 'printf "[Service]\nEnvironment=KWIN_EFFECTS_FORCE_ANIMATIONS=1\n" | sudo tee /etc/systemd/user/plasma-kwin_wayland.service.d/essai-animations.conf >/dev/null'
 # écran de connexion
-tar -C "$t/paquet" -cf - sddm | "$d/ssh.sh" 'sudo tar --no-same-owner -xf - -C /usr/share; printf "[Theme]\nCurrent=bismo\nFont=Bismo Sans\nCursorTheme=breeze_cursors\n" | sudo tee /etc/sddm.conf.d/20-bismo-theme.conf >/dev/null'
+tar -C "$t/paquet" -cf - sddm | "$d/ssh.sh" 'sudo tar --no-same-owner -xf - -C /usr/share; printf "[Theme]\nCurrent=bismo\nFont=Bismo Sans\nCursorTheme=BismoCurseurSombre\n" | sudo tee /etc/sddm.conf.d/20-bismo-theme.conf >/dev/null'

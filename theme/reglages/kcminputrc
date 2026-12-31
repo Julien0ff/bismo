@@ -1,0 +1,3 @@
+# l’écran de connexion n’a pas de thème global : il prend ce curseur. Une session prend celui de son thème, clair ou sombre
+[Mouse]
+cursorTheme=BismoCurseurSombre

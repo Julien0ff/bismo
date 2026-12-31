@@ -2,7 +2,7 @@
 
 | Dossier | Contenu |
 | --- | --- |
-| `theme/generer.js`, `fonds.js`, `avatars.js` | Fabriquent icônes, couleurs, thèmes et images dans `theme/paquet` |
+| `theme/generer.js`, `curseurs.js`, `fonds.js`, `avatars.js` | Fabriquent icônes, curseurs, couleurs, thèmes et images dans `theme/paquet` |
 | `theme/barre`, `theme/style`, `theme/fenetres` | Barre des tâches, style des apps, contrôles des fenêtres (C++, dérivés de Plasma) |
 | `theme/modules`, `theme/effets` | Menu, horloge, panneau de contrôle ; animations de KWin |
 | `theme/accueil` | L'accueil de la clé et l'installateur (`bismo-installer`, Python) |

@@ -277,6 +277,7 @@ Item {
                     border { width: 3 * ui.u; color: ui.erreur && !champ.text ? (ui.nuit ? "#ff9cb0" : "#d03a5c") : "transparent" }
                     TextInput {
                         id: champ
+                        HoverHandler { cursorShape: Qt.IBeamCursor }
                         property bool montre: false
                         anchors { fill: parent; leftMargin: 20 * ui.u; rightMargin: 96 * ui.u }
                         verticalAlignment: TextInput.AlignVCenter; clip: true; focus: true

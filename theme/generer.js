@@ -85,9 +85,9 @@ z.currentConfigGroup = ["General"]; z.writeConfig("hiddenItems", ["org.kde.plasm
 p.addWidget("org.bismo.controle");
 p.addWidget("org.bismo.heure");
 `;
-for(const [id,n,c,ic] of [['clair','Bismo clair','BismoClair','Bismo'],['sombre','Bismo sombre','BismoSombre','BismoSombre']]){const b=`look-and-feel/org.bismo.${id}/`;
+for(const [id,n,c,ic,cu] of [['clair','Bismo clair','BismoClair','Bismo','BismoCurseur'],['sombre','Bismo sombre','BismoSombre','BismoSombre','BismoCurseurSombre']]){const b=`look-and-feel/org.bismo.${id}/`;
 put(b+'metadata.json',js({KPackageStructure:'Plasma/LookAndFeel',KPlugin:{Id:'org.bismo.'+id,Name:n,License:'GPL-3.0-or-later',Version:'0.1',Authors:[{Name:'Bismo'}]},'X-Plasma-APIVersion':'2'}));
-put(b+'contents/defaults',`[kdeglobals][KDE]\nwidgetStyle=Bismo\n\n[kdeglobals][General]\nColorScheme=${c}\n\n[kdeglobals][Icons]\nTheme=${ic}\n\n[kdeglobals][Sounds]\nTheme=bismo\n\n[plasmarc][Theme]\nname=bismo\n\n[Wallpaper]\nImage=Bismo\n\n[kcminputrc][Mouse]\ncursorTheme=breeze_cursors\n\n[kwinrc][org.kde.kdecoration2]\nlibrary=org.bismo.fenetres\ntheme=Bismo\n`);
+put(b+'contents/defaults',`[kdeglobals][KDE]\nwidgetStyle=Bismo\n\n[kdeglobals][General]\nColorScheme=${c}\n\n[kdeglobals][Icons]\nTheme=${ic}\n\n[kdeglobals][Sounds]\nTheme=bismo\n\n[plasmarc][Theme]\nname=bismo\n\n[Wallpaper]\nImage=Bismo\n\n[kcminputrc][Mouse]\ncursorTheme=${cu}\n\n[kwinrc][org.kde.kdecoration2]\nlibrary=org.bismo.fenetres\ntheme=Bismo\n`);
 put(b+'contents/layouts/org.kde.plasma.desktop-layout.js',layout)}
 // ---- chargement et verrouillage, avec Kubi
 for(const id of ['clair','sombre'])for(const f of ['Splash.qml','Cristal.qml'])put(`look-and-feel/org.bismo.${id}/contents/splash/${f}`,fs.readFileSync(path.join(__dirname,'kubi',f)));

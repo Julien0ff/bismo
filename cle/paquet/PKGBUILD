@@ -26,7 +26,7 @@ package() {
   cp -r paquet/{color-schemes,wallpapers,icons,konsole,sounds,bismo,sddm} "$s/"; mkdir -p "$s/plymouth/themes"; cp -r paquet/plymouth/bismo "$s/plymouth/themes/"
   cp polices/BismoSans-*.ttf polices/OFL.txt "$s/fonts/bismo/"; cp -r effets/* "$s/kwin/effects/"
   install -m755 outils/bismo-theme "$pkgdir/usr/bin/"; install -Dm755 outils/noms-des-apps.sh "$pkgdir/usr/lib/bismo/noms-des-apps"
-  cp reglages/{*.notifyrc,kdeglobals,kwinrulesrc,kwinrc,klaunchrc,mimeapps.list} "$pkgdir/etc/xdg/"
+  cp reglages/{*.notifyrc,kdeglobals,kwinrulesrc,kwinrc,klaunchrc,kcminputrc,mimeapps.list} "$pkgdir/etc/xdg/"
   printf '[Desktop Entry]\nDefaultProfile=Bismo.profile\n' > "$pkgdir/etc/xdg/konsolerc"
   install -Dm644 reglages/dolphin/dolphinrc "$pkgdir/etc/xdg/dolphinrc"
   install -Dm644 reglages/dolphin/dolphinui.rc "$pkgdir/usr/local/share/kxmlgui5/dolphin/dolphinui.rc"
@@ -39,7 +39,7 @@ package() {
   printf '[Service]\nExecStart=\nExecStart=-/usr/bin/plymouth quit --retain-splash\n' > "$pkgdir/usr/lib/systemd/system/plymouth-quit.service.d/bismo.conf"
   printf '[Desktop Entry]\nType=Application\nName=Bismo\nExec=/usr/bin/bismo-premiere-session\nNoDisplay=true\nOnlyShowIn=KDE;\n' > "$pkgdir/etc/xdg/autostart/bismo-premiere-session.desktop"
   printf '[Trigger]\nOperation=Install\nOperation=Upgrade\nType=Path\nTarget=usr/share/applications/*.desktop\n\n[Action]\nDescription=Noms simples des apps…\nWhen=PostTransaction\nExec=/usr/lib/bismo/noms-des-apps\n' > "$pkgdir/usr/share/libalpm/hooks/bismo-noms.hook"
-  install -Dm644 /dev/stdin "$pkgdir/etc/sddm.conf.d/10-bismo.conf" <<< $'[General]\nDisplayServer=wayland\n\n[Theme]\nCurrent=bismo\nFont=Bismo Sans\nCursorTheme=breeze_cursors\n\n[Wayland]\nCompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1'
+  install -Dm644 /dev/stdin "$pkgdir/etc/sddm.conf.d/10-bismo.conf" <<< $'[General]\nDisplayServer=wayland\n\n[Theme]\nCurrent=bismo\nFont=Bismo Sans\nCursorTheme=BismoCurseurSombre\n\n[Wayland]\nCompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1'
   # les mises à jour
   install -m755 maj/bismo-maj maj/bismo-mises-a-jour "$pkgdir/usr/bin/"; install -d "$s/bismo/maj" "$pkgdir/usr/lib/systemd/user"; cp maj/qml/*.qml "$s/bismo/maj/"
   install -m644 maj/unites/bismo-maj-avis.* "$pkgdir/usr/lib/systemd/user/"; for n in maj/unites/*; do case $n in *avis*) ;; *) install -m644 $n "$pkgdir/usr/lib/systemd/system/" ;; esac; done

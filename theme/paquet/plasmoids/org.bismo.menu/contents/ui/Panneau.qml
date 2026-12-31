@@ -73,6 +73,7 @@ FocusScope {
             }
             TextInput {
                 id: champ
+                HoverHandler { cursorShape: Qt.IBeamCursor }
                 anchors { left: kubi.right; leftMargin: 12; right: effacer.visible ? effacer.left : parent.right; rightMargin: 12; top: parent.top; bottom: parent.bottom }
                 verticalAlignment: TextInput.AlignVCenter; clip: true; focus: true; selectByMouse: true
                 color: "#fff"; selectionColor: "#5b32dd"; selectedTextColor: "#fff"

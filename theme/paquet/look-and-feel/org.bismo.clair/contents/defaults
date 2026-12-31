@@ -17,7 +17,7 @@ name=bismo
 Image=Bismo
 
 [kcminputrc][Mouse]
-cursorTheme=breeze_cursors
+cursorTheme=BismoCurseur
 
 [kwinrc][org.kde.kdecoration2]
 library=org.bismo.fenetres
