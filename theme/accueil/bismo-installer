@@ -297,8 +297,8 @@ def finir(g):
     v = json.load(open(f"{CIBLE}/etc/bismo/version.json"))
     ecrire("etc/pacman.conf", open("/usr/share/bismo/cle/pacman.conf").read())
     serveur = re.search(r"^SERVEUR=(https?://\S+)", open(f"{CIBLE}/etc/bismo/maj.conf").read(), re.M)
-    nous = f"{serveur[1].rstrip('/')}/versions/{v['version']}" if serveur else ""
-    ecrire("etc/pacman.d/mirrorlist", f"# Version {v['version']} de Bismo : Arch tel qu'il était ce jour-là. Changé par les mises à jour\nCacheServer = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n" + (f"Server = {nous}/arch\n" if nous else "") + f"Server = https://archive.archlinux.org/repos/{v['date']}/$repo/os/$arch\n")
+    nous = f"{serveur[1].rstrip('/')}/maj-{v['version']}" if serveur else ""
+    ecrire("etc/pacman.d/mirrorlist", f"# Version {v['version']} de Bismo : Arch tel qu'il était ce jour-là. Changé par les mises à jour\nCacheServer = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n" + (f"Server = {nous}\n" if nous else "") + f"Server = https://archive.archlinux.org/repos/{v['date']}/$repo/os/$arch\n")
     ecrire("etc/pacman.d/bismo", f"[bismo]\nSigLevel = Required DatabaseRequired\nServer = {nous}\n" if nous else "")
     # ---- les clés qui vérifient les paquets : propres à chaque PC
     dedans("pacman-key", "--init")

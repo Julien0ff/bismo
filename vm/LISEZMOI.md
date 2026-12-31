@@ -36,7 +36,8 @@ Tout se fabrique dans la machine d'essai, rien n'est installé sur ce PC.
 ## Les mises à jour
 - `../cle/version.json` : version et date d'Arch de ce qu'on fabrique. Vérifier que la date existe sur archive.archlinux.org (certains jours manquent)
 - Tout fabriquer dans un conteneur jetable, comme GitHub : la commande est en tête de `../cle/atelier.sh`
-- Publier en local : changer `version.json`, `../cle/fabriquer.sh paquet`, puis `../cle/publier.sh 2026.2 2026/12/31 "Nouveauté"`. Le résultat est dans `../cle/serveur` : des fichiers simples, à copier tels quels chez l'hébergeur, `version.json` en dernier
+- Sortir une version : changer `version.json` et la version de l'app, écrire `../docs/versions/<version>.md`, pousser l'étiquette `v<version>`, attendre le workflow « Version ». Fabriquer l'app signée dans `../telephone/sortie/bismo-connect-<version>.apk`. Puis `../cle/publier.sh preparer "Nouveauté"…`, essayer la clé du brouillon, et `../cle/publier.sh envoyer`
+- `../cle/serveur` a la même forme que les téléchargements de GitHub : `maj/` annonce la dernière version, `maj-<version>/` contient ses paquets
 - Essayer : `essai-maj/serveur.py <adresse du pont docker>`, puis dans le terminal du PC simulé `curl <adresse>:8088/s/p | sudo sh` (adresse à ajuster dans `essai-maj/pose/p`). `essai-maj/dis.sh "commande"` lance alors une commande en root dans ce PC, `dis.sh "$(cat essai-maj/bilan.txt)"` fait le point
 - Ne jamais mettre cette « oreille » ailleurs que dans un PC simulé
 

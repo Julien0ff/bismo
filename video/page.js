@@ -1,4 +1,4 @@
-const fs=require('fs'),P='/home/foxy/Projets/Wismut/',{visage,CO}=require(P+'marque/kubi.js');const M=JSON.parse(fs.readFileSync('mix.json'));const d=__dirname;
+const fs=require('fs'),P=require('path').join(__dirname,'..')+'/',{visage,CO}=require(P+'marque/kubi.js');const M=JSON.parse(fs.readFileSync('mix.json'));const d=__dirname;
 const FACE={};for(const h of['calme','content','cache','regarde','souci','dort'])FACE[h]=visage(h);FACE.clin=FACE.regarde.replace('M55 87H75','M49 82Q65 95 81 82');
 const c=n=>`file://${d}/cap/${n}.png`,w=n=>`file://${P}docs/images/${n}.webp`;const IMG={accueil:w('accueil'),telephone:w('telephone'),connect:w('connect'),logo:`file://${P}marque/logo/bismo-nom-clair.svg`};for(const n of['jour','nuit','fKubi','fPluie','fTemple','fGeode','fVallee','cVallee','cGeode','cTemple','cPluie','cKubi','cBrume'])IMG[n]=c(n);
 fs.writeFileSync('film.html',`<!doctype html><meta charset=utf8><style>

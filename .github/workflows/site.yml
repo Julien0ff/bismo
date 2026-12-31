@@ -1,0 +1,18 @@
+# Le site est refait et mis en ligne à chaque changement de ce qui le compose.
+name: Site
+on:
+  push: { branches: [main], paths: [site/**, docs/**, marque/**, CONTRIBUTING.md, cle/version.json, .github/workflows/site.yml] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.p.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - run: node site/fabriquer.js
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site/sortie }
+      - id: p
+        uses: actions/deploy-pages@v5

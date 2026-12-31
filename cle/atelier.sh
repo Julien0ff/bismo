@@ -39,8 +39,8 @@ sed -i "s|file:///home/kubi/cle/depot|file://$depot|; s|^Include = /etc/pacman.d
 # tout télécharger d'abord, avec le droit de réessayer : mkarchiso, lui, abandonne au premier raté
 mkdir -p $t/liste; tenace pacman --config $t/profil/pacman.conf --dbpath $t/liste -Syw --noconfirm --noprogressbar $(grep -v '^#' $t/profil/packages.x86_64) >/dev/null
 BISMO_NIVEAU=${1:-15} mkarchiso -v -r -w $t/travail -o $t/iso $t/profil > $t/iso.log 2>&1 || { tail -40 $t/iso.log; exit 1; }
-sortie="$p/cle/sortie"; mkdir -p "$sortie"; mv $t/iso/*.iso "$sortie/bismo-$v.iso"; cp $depot/bismo-"$v"-*.pkg.tar.zst "$sortie/"
+sortie="$p/cle/sortie"; mkdir -p "$sortie"; mv $t/iso/*.iso "$sortie/bismo-$v.iso"; cp $depot/bismo-"$v"-*.pkg.tar.zst $depot/explore-bin-*.pkg.tar.zst "$sortie/"
 (cd "$sortie" && sha256sum "bismo-$v.iso" > "bismo-$v.iso.sha256")
-[ -z "${PROPRIETAIRE:-}" ] || chown "$PROPRIETAIRE" "$sortie" "$sortie"/bismo-"$v"*
+[ -z "${PROPRIETAIRE:-}" ] || chown "$PROPRIETAIRE" "$sortie" "$sortie"/bismo-"$v"* "$sortie"/explore-bin-*
 taille=$(stat -c %s "$sortie/bismo-$v.iso"); echo "bismo-$v.iso : $((taille / 1000000)) Mo"
 [ "$taille" -lt 2147483648 ] || { echo "Trop gros : GitHub refuse les fichiers de 2 Gio et plus."; exit 1; }

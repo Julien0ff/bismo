@@ -74,8 +74,8 @@ def prendre(url, f):
 # ---------------------------------------------------------------- chercher
 def conf_pacman(v):
     """Un pacman réglé sur la version visée, sans toucher à celui du système."""
-    poser(f"{BASE}/miroir", f"# Version {v['version']} de Bismo : Arch tel qu'il était ce jour-là\nCacheServer = {PROCHE}\nServer = {v['serveur']}/versions/{v['version']}/arch\nServer = {ARCHIVE.format(date=v['date'])}\n")
-    poser(f"{BASE}/depot", f"[bismo]\nSigLevel = Required DatabaseRequired\nServer = {v['serveur']}/versions/{v['version']}\n")
+    poser(f"{BASE}/miroir", f"# Version {v['version']} de Bismo : Arch tel qu'il était ce jour-là\nCacheServer = {PROCHE}\nServer = {v['serveur']}/maj-{v['version']}\nServer = {ARCHIVE.format(date=v['date'])}\n")
+    poser(f"{BASE}/depot", f"[bismo]\nSigLevel = Required DatabaseRequired\nServer = {v['serveur']}/maj-{v['version']}\n")
     with open("/etc/pacman.conf") as f:
         t = f.read().replace(MIROIR, f"{BASE}/miroir").replace(DEPOT, f"{BASE}/depot")
     poser(f"{BASE}/pacman.conf", t)
@@ -117,7 +117,7 @@ def chercher(manuel=False):
     try:
         os.makedirs(BASE, exist_ok=True)
         for f in ("version.json", "version.json.sig"):
-            prendre(f"{s}/{f}", f"{BASE}/{f}")
+            prendre(f"{s}/maj/{f}", f"{BASE}/{f}")
         if lance("pacman-key", "--verify", f"{BASE}/version.json.sig", f"{BASE}/version.json", verifie=False).returncode:
             raise RuntimeError("signature refusée")
         v = lire(f"{BASE}/version.json")
