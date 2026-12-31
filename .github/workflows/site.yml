@@ -11,7 +11,11 @@ jobs:
     environment: { name: github-pages, url: '${{ steps.p.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v7
-      - run: node site/fabriquer.js
+      # le bouton « Télécharger » donne la dernière version sortie, même pendant qu'on en fabrique une autre
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v=$(gh release view --json tagName --jq .tagName); [[ $v =~ ^v[0-9]{4}\.[0-9]+$ ]] || { echo "::error::dernière version illisible : $v"; exit 1; }
+          BISMO_EN_LIGNE=${v#v} node site/fabriquer.js
       - uses: actions/upload-pages-artifact@v5
         with: { path: site/sortie }
       - id: p

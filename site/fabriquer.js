@@ -2,8 +2,8 @@
 // Fabrique le site dans site/sortie. Usage : node site/fabriquer.js
 // Le guide, la partie développeurs et les nouveautés viennent de docs/ : un seul texte à tenir à jour.
 const fs=require('fs'),path=require('path'),R=path.join(__dirname,'..'),O=path.join(__dirname,'sortie'),lis=f=>fs.readFileSync(path.join(R,f),'utf8');
-const {TOUT}=require('../marque/logo.js'),{kubi,visage,CO}=require('../marque/kubi.js'),V=JSON.parse(lis('cle/version.json')).version;
-const GH='https://github.com/Julien0ff/bismo',DL=GH+'/releases/latest',SITE='https://bismo.thefoxy.me/',POIDS='2,1 Go';
+const {TOUT}=require('../marque/logo.js'),{kubi,visage,CO}=require('../marque/kubi.js'),V=process.env.BISMO_EN_LIGNE||JSON.parse(lis('cle/version.json')).version; // en ligne : la dernière version sortie, pas celle qu'on prépare
+const GH='https://github.com/Julien0ff/bismo',DL=`${GH}/releases/download/v${V}/bismo-${V}.iso`,APK=`${GH}/releases/download/v${V}/bismo-connect-${V}.apk`,SITE='https://bismo.thefoxy.me/',POIDS='2,1 Go';
 const e=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),ancre=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // ---- un Markdown réduit à ce que nos textes utilisent
 const LOCAL={'docs/installer.md':'installer.html','docs/architecture.md':'developpeurs.html','CONTRIBUTING.md':'developpeurs.html'};
@@ -53,11 +53,11 @@ ${S.map(([id,t,p,v],i)=>`<div class="bord" aria-hidden="true"></div><section cla
 fs.rmSync(O,{recursive:true,force:true});for(const d of['polices','logo','images','icones'])fs.mkdirSync(path.join(O,d),{recursive:true});
 const pose=(f,c)=>fs.writeFileSync(path.join(O,f),f.endsWith('.html')?c.replace(/(<body>)([\s\S]*)/,(_,a,b)=>a+b.replace(/Wi-Fi/g,'<span class="nb">Wi-Fi</span>')):c),copie=(a,b)=>fs.copyFileSync(path.join(R,a),path.join(O,b));
 pose('index.html',accueil);for(const f of['style.css','accueil.js'])copie('site/'+f,f);
-pose('installer.html',simple('installer','Installer Bismo','Compte une clé USB, un peu de patience et sept questions.',['#ff8fcb','#f0459f'],lis('docs/installer.md').replace(/^# .+\n/,'').replace(/## Si ça coince[\s\S]*/,'## Si ça coince\nRegarde les [questions fréquentes](aide.html).\n').replace('la page des versions',`[la page des versions](${DL})`)));
-pose('telephone.html',simple('telephone','Relie ton téléphone','Un code à scanner, et ton PC et ton téléphone se connaissent.',['#83f7d8','#36d9ad'],lis('site/pages/telephone.md').replace('la page des versions',`[la page des versions](${DL})`)));
+pose('installer.html',simple('installer','Installer Bismo','Compte une clé USB, un peu de patience et sept questions.',['#ff8fcb','#f0459f'],lis('docs/installer.md').replace(/^# .+\n/,'').replace(/## Si ça coince[\s\S]*/,'## Si ça coince\nRegarde les [questions fréquentes](aide.html).\n').replace('`bismo-….iso` et `bismo-….iso.sha256` depuis la page des versions',`[l’image de Bismo](${DL}) et [sa somme de contrôle](${DL}.sha256)`)));
+pose('telephone.html',simple('telephone','Relie ton téléphone','Un code à scanner, et ton PC et ton téléphone se connaissent.',['#83f7d8','#36d9ad'],lis('site/pages/telephone.md').replace('**Bismo Connect** (le fichier `.apk`) depuis la page des versions',`[Bismo Connect](${APK}) (un fichier \`.apk\`)`)));
 pose('aide.html',simple('aide','Besoin d’aide ?','Les réponses aux questions qui reviennent le plus.',['#ffd48a','#ffac49'],lis('site/pages/aide.md')));
 pose('developpeurs.html',simple('developpeurs','Pour les développeurs','Où se trouve chaque morceau, comment le fabriquer et comment aider.',['#7fcbff','#369df5'],lis('docs/architecture.md').replace(/^# .+\n/,'## Où se trouve quoi\n')+'\n'+lis('CONTRIBUTING.md').replace(/^# .+\n/,'').replace(/^\nMerci[^\n]*\n/,'').replace('## Essayer sans risque',`## Le code\nTout est sur [GitHub](${GH}).\n\n## Essayer sans risque`)));
-const vs=fs.readdirSync(path.join(R,'docs/versions')).filter(f=>f.endsWith('.md')).map(f=>f.slice(0,-3)).sort((a,b)=>b.localeCompare(a,'fr',{numeric:true}));
+const vs=fs.readdirSync(path.join(R,'docs/versions')).filter(f=>f.endsWith('.md')).map(f=>f.slice(0,-3)).filter(v=>v.localeCompare(V,'fr',{numeric:true})<=0).sort((a,b)=>b.localeCompare(a,'fr',{numeric:true}));
 pose('nouveautes.html',simple('nouveautes','Les nouveautés','Ce qui change, version par version.',['#c9abff','#9c70f5'],vs.map(v=>`## Bismo ${v}\n${lis(`docs/versions/${v}.md`)}`).join('\n'),false));
 pose('confidentialite.html',simple('confidentialite','Confidentialité','Ce que Bismo envoie, et à qui.',['#ff8fcb','#f0459f'],lis('site/pages/confidentialite.md'),false));
 pose('charte.html',lis('marque/charte.html').replace('aria-label="Parties">','aria-label="Parties"><a href="./" style="background:#5b32dd">Retour au site</a>'));

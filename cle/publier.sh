@@ -40,6 +40,7 @@ case "${1:-}" in
     # en dernier : c'est ce qui annonce la version aux PC installés
     gh release view maj -R $depot >/dev/null 2>&1 || gh release create maj -R $depot --prerelease --title "Dernière mise à jour (pour les PC)" --notes "Ce que Bismo consulte pour savoir s'il est à jour."
     gh release upload maj -R $depot "$o/maj/version.json.sig" "$o/maj/version.json" --clobber
+    gh workflow run Site -R $depot # le bouton « Télécharger » du site passe à cette version
     echo "En ligne : https://github.com/$depot/releases/tag/v$v" ;;
   *) sed -n 2,6p "$0"; exit 1 ;;
 esac
