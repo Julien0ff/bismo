@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "bismo",
+    "Name": "Bismo",
+    "License": "GPL-3.0-or-later",
+    "Version": "0.1",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  },
+  "X-Plasma-API": "5.0"
+}

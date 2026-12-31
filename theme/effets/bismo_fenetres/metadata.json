@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "KWin/Effect",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ],
+    "Category": "Appearance",
+    "Description": "Les fenêtres s’ouvrent, se ferment et rejoignent la barre en douceur",
+    "EnabledByDefault": true,
+    "Id": "bismo_fenetres",
+    "License": "GPL-2.0-or-later",
+    "Name": "Fenêtres de Bismo"
+  },
+  "X-KDE-Ordering": 60,
+  "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+  "X-Plasma-API": "javascript"
+}

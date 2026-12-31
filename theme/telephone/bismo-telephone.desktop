@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Phone
+Name[fr]=Téléphone
+Comment=Your phone, right on your PC
+Comment[fr]=Ton téléphone, sur le PC
+Keywords=phone;android;photos;notifications;connect;
+Keywords[fr]=téléphone;portable;android;photos;notifications;relier;
+Exec=bismo-telephone
+Icon=bismo-telephone
+Categories=Utility;Network;
+StartupWMClass=bismo-telephone

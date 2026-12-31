@@ -1,0 +1,5 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": { "Id": "org.bismo.controle", "Name": "Contrôle", "Description": "Wi-Fi, Bluetooth, son, luminosité et batterie dans un seul panneau", "Icon": "bismo-logo", "Category": "System Information", "License": "GPL-3.0-or-later", "Authors": [ { "Name": "Bismo" } ] },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

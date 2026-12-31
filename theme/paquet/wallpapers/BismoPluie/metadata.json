@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "BismoPluie",
+    "Name": "Shards",
+    "Name[fr]": "Éclats",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  }
+}

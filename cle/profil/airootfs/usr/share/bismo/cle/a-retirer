@@ -1,0 +1,8 @@
+etc/sddm.conf.d/cle.conf
+etc/sudoers.d/cle
+etc/mkinitcpio.conf.d/archiso.conf
+usr/share/wayland-sessions/bismo-accueil.desktop
+usr/bin/bismo-session-cle
+usr/lib/initcpio/install/sans-nvidia
+usr/share/applications/bismo-installer.desktop
+usr/share/bismo/cle

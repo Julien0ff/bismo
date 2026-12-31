@@ -1,0 +1,26 @@
+# Rien de ce qui suit ne doit partir en ligne : clés, machines d'essai, fabrications, notes internes
+/vm/cle/
+/vm/avd/
+/vm/disque/
+/vm/disque-cle/
+/vm/graine/
+/vm/essai-maj/recu/
+/cle/serveur/
+/cle/sortie/
+/telephone/sortie/
+/theme/sons/essais/
+/theme/sons/monte/
+/theme/sons/suno/
+/theme/sons/*.html
+/maquettes/
+/DA.md
+/theme/*/b/
+build/
+.gradle/
+.kotlin/
+local.properties
+__pycache__/
+*.p12
+*.jks
+*.gpg.key
+/theme/apercus/

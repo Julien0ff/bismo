@@ -1,0 +1,349 @@
+#!/usr/bin/python3
+"""La liaison avec le téléphone, côté PC.
+  bismo-lien service            tourne avec la session : code à scanner, photos, état pour la fenêtre
+  bismo-lien suivre             écrit l'état à chaque changement (une ligne de JSON)
+  bismo-lien code               fabrique un code à scanner, valable dix minutes et une seule fois
+  bismo-lien sonner|oublier|choisir ID · envoyer ID FICHIER… · fermer ID NOTIF · repondre ID NOTIF (texte sur l'entrée)
+KDE Connect fait le transport ; ici, on ajoute la liaison par QR code et la copie des photos."""
+import base64, configparser, hashlib, hmac, json, os, pwd, re, secrets, shutil, ssl, subprocess, sys, threading, time, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+PORT, NOM, CHEMIN = 1714, "me.thefoxy.Bismo.Lien", "/lien"
+KDE, KDEP = "org.kde.kdeconnect", "/modules/kdeconnect"
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "kdeconnect"
+DONNEES = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "bismo-lien"
+ID = re.compile(r"[A-Za-z0-9_-]{32,38}")
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+def appeler(chemin, interface, methode, args=None, service=KDE, delai=5000):
+    r = bus.call_sync(service, chemin, interface, methode, args, None, Gio.DBusCallFlags.NONE, delai, None).unpack()
+    return r[0] if len(r) == 1 else r
+def proprietes(chemin, interface):
+    return appeler(chemin, "org.freedesktop.DBus.Properties", "GetAll", GLib.Variant("(s)", (interface,)))
+def appareil(i): return f"{KDEP}/devices/{i}"
+
+# ---------------------------------------------------------------- état
+class Etat:
+    """Ce que voit la fenêtre. Recalculé peu après chaque signal de KDE Connect."""
+    def __init__(self): self.dernier, self.prevu = "", 0
+    def bientot(self, *_):
+        if not self.prevu: self.prevu = GLib.timeout_add(120, self.calculer)
+    def calculer(self):
+        self.prevu = 0
+        try: tels = [t for t in map(self.un, appeler(KDEP, KDE + ".daemon", "devices", GLib.Variant("(bb)", (False, True)))) if t]
+        except GLib.Error as e: print("kdeconnect :", e.message, file=sys.stderr); tels = []
+        tels.sort(key=lambda t: (not t["la"], t["nom"]))
+        s = json.dumps({"telephones": tels, "photos": photos_recentes(), "dossier": str(dossier_photos())}, ensure_ascii=False)
+        if s != self.dernier:
+            self.dernier = s; bus.emit_signal(None, CHEMIN, NOM, "Change", GLib.Variant("(s)", (s,)))
+        return False
+    def un(self, i):
+        d = appareil(i)
+        try: p = proprietes(d, KDE + ".device")
+        except GLib.Error: return None
+        t = {"id": i, "nom": p.get("name", ""), "la": p.get("isReachable", False), "batterie": -1, "branche": False, "notifs": []}
+        if not t["la"]: return t
+        try: b = proprietes(d + "/battery", KDE + ".device.battery"); t["batterie"], t["branche"] = b["charge"], b["isCharging"]
+        except (GLib.Error, KeyError): pass
+        try:
+            for n in appeler(d + "/notifications", KDE + ".device.notifications", "activeNotifications"):
+                try: q = proprietes(f"{d}/notifications/{n}", KDE + ".device.notifications.notification")
+                except GLib.Error: continue
+                t["notifs"].append({"id": n, "app": q.get("appName", ""), "titre": q.get("title", ""), "texte": q.get("text", ""), "image": q.get("iconPath", "") if q.get("hasIcon") else "", "repondre": bool(q.get("replyId"))})
+            t["notifs"].sort(key=lambda n: -int(n["id"]) if n["id"].isdigit() else 0)
+        except GLib.Error: pass
+        return t
+etat = Etat()
+
+# ---------------------------------------------------------------- photos
+def dossier_photos():
+    r = subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True).stdout.strip() if shutil.which("xdg-user-dir") else ""
+    base = Path(r) if r and Path(r) != Path.home() else Path.home() / "Pictures"
+    return base / ("Téléphone" if (os.environ.get("LANG", "fr")).startswith("fr") else "Phone")
+IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif", ".avif", ".dng"}
+def photos_recentes(n=8):
+    l = []
+    try: mois = sorted((d for d in dossier_photos().iterdir() if d.is_dir()), reverse=True)
+    except OSError: return []
+    for d in mois:
+        l += sorted((f for f in d.iterdir() if f.suffix.lower() in IMAGES - {".dng"} and not f.name.startswith(".")), key=lambda f: -f.stat().st_mtime)
+        if len(l) >= n: break
+    return [str(f) for f in l[:n]]
+
+class Registre:
+    """Les photos déjà reçues : une photo supprimée du PC exprès ne revient pas."""
+    def __init__(self): self.verrou, self.vus = threading.Lock(), {}
+    def fichier(self, i): return DONNEES / f"photos-{i}.txt"
+    def lire(self, i):
+        if i not in self.vus:
+            try: self.vus[i] = set(self.fichier(i).read_text().split("\n"))
+            except OSError: self.vus[i] = set()
+        return self.vus[i]
+    def cle(self, nom, taille, date): return hashlib.sha256(f"{nom}|{int(taille)}|{int(date)}".encode()).hexdigest()[:32]
+    def ajouter(self, i, cle):
+        with self.verrou:
+            self.lire(i).add(cle); DONNEES.mkdir(parents=True, exist_ok=True)
+            with open(self.fichier(i), "a") as f: f.write(cle + "\n")
+registre = Registre()
+
+# ---------------------------------------------------------------- appareils de confiance
+def reliees():
+    """{identifiant: empreinte} des téléphones reliés, d'après KDE Connect."""
+    r = {}
+    try: ids = appeler(KDEP, KDE + ".daemon", "devices", GLib.Variant("(bb)", (False, True)))
+    except GLib.Error: return r
+    for i in ids:
+        pem = certificat(i)
+        if pem: r[i] = (hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest(), pem)
+    return r
+def certificat(i):
+    for f in (CONF / "trusted_devices", CONF / "config"):
+        c = configparser.RawConfigParser(strict=False); c.optionxform = str
+        try: c.read(f)
+        except (OSError, configparser.Error): continue
+        if c.has_option(i, "certificate"):
+            m = re.search(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", c.get(i, "certificate").replace("\\n", "\n"), re.S)
+            if m: return m.group(0) + "\n"
+    return None
+
+class Invitations:
+    def __init__(self): self.verrou, self.secret, self.fin, self.attendus = threading.Lock(), None, 0, {}
+    def neuve(self):
+        with self.verrou: self.secret, self.fin = secrets.token_bytes(16), time.monotonic() + 600; return self.secret
+    def accepter(self, i, empreinte, preuve):
+        with self.verrou:
+            if not self.secret or time.monotonic() > self.fin: return False
+            bon = hmac.new(self.secret, f"bismo-lien-1|{i}|{empreinte}".encode(), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(bon, preuve): return False
+            self.secret = None; self.attendus[i] = (empreinte, time.monotonic() + 40); return True
+    def attendu(self, i):
+        with self.verrou: e, fin = self.attendus.get(i, (None, 0)); return e if time.monotonic() < fin else None
+    def oublier(self, i):
+        with self.verrou: self.attendus.pop(i, None)
+invitations = Invitations()
+
+def demandes(*_):
+    """KDE Connect a reçu une demande : on dit oui seulement au téléphone qui a prouvé avoir vu notre code."""
+    try: ids = appeler(KDEP, KDE + ".daemon", "devices", GLib.Variant("(bb)", (True, False)))
+    except GLib.Error: return
+    for i in ids:
+        e = invitations.attendu(i)
+        if not e: continue
+        try:
+            d = appareil(i)
+            if not appeler(d, KDE + ".device", "isPairRequestedByPeer"): continue
+            if ":".join(e[k:k + 2] for k in range(0, 64, 2)) not in appeler(d, KDE + ".device", "encryptionInfo").lower(): print("mauvaise empreinte", i, file=sys.stderr); continue
+            appeler(d, KDE + ".device", "acceptPairing"); invitations.oublier(i); GLib.timeout_add(300, accueillir, i)
+        except GLib.Error as x: print(x.message, file=sys.stderr)
+def accueillir(i):
+    # les mots de passe copiés depuis un gestionnaire restent sur le PC
+    d = CONF / i / "kdeconnect_clipboard"; d.mkdir(parents=True, exist_ok=True)
+    if not (d / "config").exists(): (d / "config").write_text("[General]\nsendPassword=false\n")
+    try: appeler(appareil(i), KDE + ".device", "reloadPlugins")
+    except GLib.Error: pass
+    # la télécommande a été demandée en scannant : pas de deuxième question du bureau
+    for app in (KDE, KDE + ".daemon"):
+      try: appeler("/org/freedesktop/impl/portal/PermissionStore", "org.freedesktop.impl.portal.PermissionStore", "SetPermission", GLib.Variant("(sbssas)", ("kde-authorized", True, "remote-desktop", app, ["yes"])), "org.freedesktop.impl.portal.PermissionStore")
+      except GLib.Error as x: print("télécommande :", x.message, file=sys.stderr)
+    serveur.renouveler(); etat.bientot(); return False
+
+class Telecommande:
+    """KDE Connect rate parfois l'ouverture de sa télécommande (il écoute la réponse du bureau trop tard) et ne réessaie jamais : on le relance."""
+    def __init__(self):
+        self.fait = 0
+        j = Gio.Subprocess.new(["journalctl", "--user", "-f", "-n", "0", "-o", "cat", "-g", "could not send message.*RemoteDesktop", "_COMM=kdeconnectd"], Gio.SubprocessFlags.STDOUT_PIPE)
+        self.lignes = Gio.DataInputStream.new(j.get_stdout_pipe()); self.lire()
+    def lire(self): self.lignes.read_line_async(GLib.PRIORITY_DEFAULT, None, self.lue)
+    def lue(self, f, r):
+        if f.read_line_finish_utf8(r)[0] is None: return
+        if time.monotonic() - self.fait > 30:
+            self.fait = time.monotonic(); print("télécommande bloquée : KDE Connect relancé", file=sys.stderr)
+            Gio.Subprocess.new(["systemctl", "--user", "restart", "app-org.kde.kdeconnect.daemon@autostart.service"], Gio.SubprocessFlags.NONE)
+        self.lire()
+
+# ---------------------------------------------------------------- serveur
+class Porte(BaseHTTPRequestHandler):
+    protocol_version, server_version, sys_version, timeout = "HTTP/1.1", "bismo", "", 30
+    def log_message(self, *a): pass
+    def rendre(self, code, objet=None):
+        b = json.dumps(objet).encode() if objet is not None else b""
+        self.send_response(code); self.send_header("Content-Length", str(len(b))); self.send_header("Content-Type", "application/json")
+        if code >= 400: self.send_header("Connection", "close"); self.close_connection = True
+        self.end_headers(); self.wfile.write(b)
+    def qui(self):
+        der = self.connection.getpeercert(binary_form=True)
+        if not der: return None
+        e = hashlib.sha256(der).hexdigest()
+        return next((i for i, (f, _) in self.server.connus.items() if hmac.compare_digest(e, f)), None)
+    def taille(self, maxi):
+        n = self.headers.get("Content-Length", "")
+        return int(n) if n.isdigit() and int(n) <= maxi else None
+    def do_GET(self):
+        if not self.qui(): return self.rendre(403)
+        self.rendre(200, {"la": True}) if self.path == "/etat" else self.rendre(404)
+    def do_POST(self):
+        n = self.taille(4 << 20)
+        if n is None: return self.rendre(413)
+        if self.path == "/lier" and n > 4096: return self.rendre(413)
+        qui = self.qui()
+        if self.path != "/lier" and not qui: return self.rendre(403)
+        try:
+            d = json.loads(self.rfile.read(n))
+            if self.path == "/lier":
+                i, e, p = d["id"], d["empreinte"], d["preuve"]
+                ok = isinstance(i, str) and ID.fullmatch(i) and isinstance(e, str) and re.fullmatch("[0-9a-f]{64}", e) and isinstance(p, str) and p.isascii() and invitations.accepter(i, e, p)
+                return self.rendre(200, {}) if ok else self.rendre(403)
+            if self.path == "/photos/liste":
+                vus = registre.lire(qui); return self.rendre(200, [k for k, p in enumerate(d) if registre.cle(p["nom"], p["taille"], p["date"]) not in vus])
+        except (ValueError, KeyError, TypeError): return self.rendre(400)
+        self.rendre(404)
+    def do_PUT(self):
+        qui, n = self.qui(), self.taille(500 << 20)
+        if not qui: return self.rendre(403)
+        if not self.path.startswith("/photos/") or not n: return self.rendre(400)
+        nom = urllib.parse.unquote(self.path[8:]); propre = re.sub(r"[\x00-\x1f/\\]", "", nom).lstrip(".")[-120:]
+        if Path(propre).suffix.lower() not in IMAGES: return self.rendre(415)
+        date = self.headers.get("X-Date", ""); date = int(date) if date.isdigit() and 0 < int(date) < 32503680000000 else int(time.time() * 1000)
+        d = dossier_photos() / time.strftime("%Y-%m", time.localtime(date / 1000)); d.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(d).free < n + (1 << 30): return self.rendre(507)
+        tmp = d / f".{secrets.token_hex(8)}.part"
+        try:
+            with open(tmp, "xb") as f:
+                reste = n
+                while reste:
+                    b = self.rfile.read(min(reste, 1 << 18))
+                    if not b: raise ConnectionError
+                    f.write(b); reste -= len(b)
+            os.utime(tmp, (date / 1000, date / 1000))
+            f, k = d / propre, 2
+            while True: # jamais par-dessus une photo qui existe
+                try: os.link(tmp, f); break
+                except FileExistsError: f = d / f"{Path(propre).stem} ({k}){Path(propre).suffix}"; k += 1
+            registre.ajouter(qui, registre.cle(nom, n, date))
+        except (OSError, ssl.SSLError): self.close_connection = True; return
+        finally: tmp.unlink(missing_ok=True)
+        self.rendre(200, {}); GLib.idle_add(etat.bientot)
+
+class Serveur(ThreadingHTTPServer):
+    daemon_threads, allow_reuse_address = True, True
+    def __init__(self): self.connus, self.places = {}, threading.BoundedSemaphore(24); self.renouveler(); super().__init__(("0.0.0.0", PORT), Porte)
+    def renouveler(self):
+        c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_2
+        c.load_cert_chain(CONF / "certificate.pem", CONF / "privateKey.pem"); c.verify_mode = ssl.CERT_OPTIONAL; c.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        connus = reliees()
+        for _, pem in connus.values(): c.load_verify_locations(cadata=pem)
+        self.contexte, self.connus = c, connus
+    def server_bind(self): # sans chercher le nom de la machine sur le réseau
+        self.socket.setsockopt(1, 2, 1); self.socket.bind(self.server_address); self.server_name, self.server_port = "bismo", PORT
+    def process_request(self, s, a):
+        if self.places.acquire(blocking=False): super().process_request(s, a)
+        else: self.shutdown_request(s)
+    def process_request_thread(self, s, a):
+        try:
+            s.settimeout(15); s = self.contexte.wrap_socket(s, server_side=True)
+            super().process_request_thread(s, a)
+        except (OSError, ssl.SSLError): s.close()
+        finally: self.places.release()
+    def handle_error(self, s, a):
+        if not isinstance(sys.exc_info()[1], (OSError, ssl.SSLError)): super().handle_error(s, a)
+serveur = None
+
+def adresses():
+    r = json.loads(subprocess.run(["ip", "-j", "-4", "addr"], capture_output=True, text=True).stdout or "[]")
+    route = json.loads(subprocess.run(["ip", "-j", "-4", "route", "show", "default"], capture_output=True, text=True).stdout or "[]")
+    princ = [x.get("dev") for x in route]; l = []
+    for x in r:
+        n = x.get("ifname", "")
+        if n == "lo" or re.match(r"docker|br-|veth|virbr|tun|wg|tailscale", n) or "UP" not in x.get("flags", []): continue
+        l += [(princ.index(n) if n in princ else 9, a["local"]) for a in x["addr_info"] if a["family"] == "inet"]
+    return [a for _, a in sorted(l)][:3]
+def code():
+    der = ssl.PEM_cert_to_DER_cert((CONF / "certificate.pem").read_text()); b = lambda x: base64.urlsafe_b64encode(x).decode().rstrip("=")
+    a = adresses()
+    if not a: return json.dumps({"erreur": "reseau"})
+    ports = [int(m[1]) for l in subprocess.run(["ss", "-lntpH"], capture_output=True, text=True).stdout.splitlines() if '"kdeconnectd"' in l and (m := re.search(r":(17\d\d)$", l.split()[3]))]
+    port = min(ports, default=1716) # il prend le premier libre à partir de 1716
+    # court exprès : moins il y a de points, plus la caméra le lit vite (128 bits d'empreinte suffisent)
+    i = appeler(KDEP, KDE + ".daemon", "selfId"); q = {"i": b(bytes.fromhex(i)) if re.fullmatch("[0-9a-f]{32}", i) else i, "a": ",".join(a[:2]), "e": b(hashlib.sha256(der).digest()[:16]), "s": b(invitations.neuve())}
+    if port != 1716: q["p"] = port
+    u = "bismo://lier?" + urllib.parse.urlencode(q, safe=",") + "&n=" + urllib.parse.quote(appeler(KDEP, KDE + ".daemon", "announcedName").replace(" ", "_"))
+    q = subprocess.run(["qrencode", "-t", "ASCII", "-m", "0", "-l", "M", "-o", "-"], input=u, capture_output=True, text=True).stdout.rstrip("\n").split("\n")
+    # une chaîne de 0 et de 1 par ligne ; l'adresse elle-même contient le secret, elle ne sort que dans le dessin
+    return json.dumps({"qr": ["".join("1" if l[k] == "#" else "0" for k in range(0, len(l), 2)) for l in q], "duree": 600} | ({"lien": u} if os.environ.get("BISMO_ESSAI") else {}))
+
+def nommer():
+    """« PC de Prénom », sauf si un nom a déjà été choisi."""
+    marque = DONNEES / "nomme"
+    if marque.exists(): return
+    prenom = (pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].split() or [pwd.getpwuid(os.getuid()).pw_name.capitalize()])[0]
+    fr = os.environ.get("LANG", "fr").startswith("fr")
+    appeler(KDEP, KDE + ".daemon", "setAnnouncedName", GLib.Variant("(s)", ((f"PC d’{prenom}" if prenom[0].lower() in "aeiouyéèêàâîïôhœ" else f"PC de {prenom}") if fr else f"{prenom}’s PC",)))
+    DONNEES.mkdir(parents=True, exist_ok=True); marque.touch()
+
+XML = f'<node><interface name="{NOM}"><method name="Code"><arg type="s" direction="out"/></method><method name="Etat"><arg type="s" direction="out"/></method><signal name="Change"><arg type="s"/></signal></interface></node>'
+def service():
+    global serveur
+    for _ in range(40): # KDE Connect fabrique son certificat au premier lancement
+        try: appeler(KDEP, KDE + ".daemon", "selfId")
+        except GLib.Error: pass
+        if (CONF / "certificate.pem").exists() and (CONF / "privateKey.pem").exists(): break
+        time.sleep(.5)
+    else: sys.exit("KDE Connect ne répond pas")
+    os.environ["LANG"] = os.environ.get("LANG") or "fr_FR.UTF-8"
+    try: nommer()
+    except (GLib.Error, OSError) as e: print("nom :", e, file=sys.stderr)
+    serveur = Serveur(); threading.Thread(target=serveur.serve_forever, daemon=True).start()
+    def methode(c, qui, ch, i, m, args, inv):
+        try: inv.return_value(GLib.Variant("(s)", (code() if m == "Code" else etat.dernier,)))
+        except Exception as e: print(m, e, file=sys.stderr); inv.return_dbus_error(NOM + ".Erreur", str(e))
+    bus.register_object(CHEMIN, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], methode, None, None)
+    def signal(c, qui, chemin, interface, nom, args):
+        if nom in ("pairStateChanged", "pairingRequestsChanged"): demandes()
+        if nom in ("pairStateChanged", "deviceListChanged", "deviceRemoved"): serveur.renouveler()
+        etat.bientot()
+    bus.signal_subscribe(KDE, None, None, None, None, Gio.DBusSignalFlags.NONE, signal)
+    bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", GLib.Variant("(su)", (NOM, 4)), None, Gio.DBusCallFlags.NONE, 5000, None)
+    tele = Telecommande(); etat.calculer(); GLib.MainLoop().run() # « tele » reste en vie
+
+def suivre():
+    dire = lambda s: print(s, flush=True) if s else None
+    bus.signal_subscribe(NOM, NOM, "Change", CHEMIN, None, Gio.DBusSignalFlags.NONE, lambda *a: dire(a[5].unpack()[0]))
+    def la(c, n, qui): dire(appeler(CHEMIN, NOM, "Etat", None, NOM))
+    Gio.bus_watch_name_on_connection(bus, NOM, Gio.BusNameWatcherFlags.NONE, la, None)
+    GLib.timeout_add_seconds(5, lambda: os.getppid() != 1 or os._exit(0)) # la fenêtre est fermée
+    GLib.MainLoop().run()
+
+def choisir(i):
+    """La fenêtre « ouvrir un fichier » du bureau, puis envoi."""
+    boucle, jeton = GLib.MainLoop(), "bismo" + secrets.token_hex(6); portail = "org.freedesktop.portal.Desktop"
+    def reponse(*a):
+        code, r = a[5].unpack()
+        if code == 0 and r.get("uris"): appeler(appareil(i) + "/share", KDE + ".device.share", "shareUrls", GLib.Variant("(as)", (r["uris"],)))
+        boucle.quit()
+    bus.signal_subscribe(portail, "org.freedesktop.portal.Request", "Response", f"/org/freedesktop/portal/desktop/request/{bus.get_unique_name()[1:].replace('.', '_')}/{jeton}", None, Gio.DBusSignalFlags.NONE, reponse)
+    fr = os.environ.get("LANG", "fr").startswith("fr")
+    appeler("/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser", "OpenFile", GLib.Variant("(ssa{sv})", ("", "Envoyer au téléphone" if fr else "Send to phone", {"handle_token": GLib.Variant("s", jeton), "multiple": GLib.Variant("b", True), "accept_label": GLib.Variant("s", "Envoyer" if fr else "Send")})), portail)
+    boucle.run()
+
+def principal(a):
+    if a == ["service"]: return service()
+    if a == ["suivre"]: return suivre()
+    if a == ["code"]: return print(appeler(CHEMIN, NOM, "Code", None, NOM))
+    if len(a) < 2 or not ID.fullmatch(a[1]): sys.exit(__doc__)
+    quoi, d, reste = a[0], appareil(a[1]), a[2:]
+    if quoi == "sonner": appeler(d + "/findmyphone", KDE + ".device.findmyphone", "ring")
+    elif quoi == "choisir": choisir(a[1])
+    elif quoi == "oublier": appeler(d, KDE + ".device", "unpair")
+    elif quoi == "envoyer" and reste: appeler(d + "/share", KDE + ".device.share", "shareUrls", GLib.Variant("(as)", ([u if u.startswith("file://") else Path(u).resolve().as_uri() for u in reste],)))
+    elif quoi == "fermer" and reste and reste[0].isalnum(): appeler(f"{d}/notifications/{reste[0]}", KDE + ".device.notifications.notification", "dismiss")
+    elif quoi == "repondre" and reste and reste[0].isalnum():
+        t = sys.stdin.read().strip()
+        if t: appeler(f"{d}/notifications/{reste[0]}", KDE + ".device.notifications.notification", "sendReply", GLib.Variant("(s)", (t,)))
+    else: sys.exit(__doc__)
+try: principal(sys.argv[1:])
+except GLib.Error as e: sys.exit(e.message)
+except KeyboardInterrupt: pass

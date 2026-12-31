@@ -1,0 +1,6 @@
+#!/bin/bash
+# À la toute première ouverture de session : applique les goûts choisis dans l'accueil, une seule fois.
+f="${XDG_CONFIG_HOME:-$HOME/.config}/bismo-accueil"; [ -f "$f" ] || exit 0
+. "$f" # ambiance, fond, horloge : écrits par bismo-installer, valeurs vérifiées
+for _ in $(seq 60); do qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(desktops().length)' 2>/dev/null | grep -q '[1-9]' && break; sleep .5; done
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "desktops().forEach(d=>{d.currentConfigGroup=['Wallpaper','org.kde.image','General'];d.writeConfig('Image','file:///usr/share/wallpapers/$fond/#day-night');d.widgets('org.bismo.horloge').forEach(w=>{w.currentConfigGroup=['General'];w.writeConfig('style','$horloge')})})" && bismo-theme "$ambiance" && rm "$f"

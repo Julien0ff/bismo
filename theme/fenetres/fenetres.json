@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Id": "org.bismo.fenetres",
+        "Name": "Bismo",
+        "Description": "Les fenêtres de Bismo : grands coins ronds et boutons dans une capsule",
+        "License": "GPL-3.0-or-later",
+        "EnabledByDefault": true
+    },
+    "org.kde.kdecoration3": {
+        "blur": false,
+        "defaultTheme": "Bismo"
+    }
+}

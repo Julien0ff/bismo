@@ -1,0 +1,5 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": { "Id": "org.bismo.capsule", "Name": "Capsule", "Description": "Ce qui se passe en ce moment : la musique en cours", "Icon": "bismo-logo", "Category": "Multimedia", "License": "GPL-3.0-or-later", "Authors": [ { "Name": "Bismo" } ] },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

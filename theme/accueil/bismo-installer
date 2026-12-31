@@ -1,0 +1,361 @@
+#!/usr/bin/python3
+"""Installe Bismo depuis la clé. Lancé en administrateur par l'accueil.
+
+  bismo-installer disques           les disques où l'on peut s'installer, en JSON
+  bismo-installer poser   < plan    prépare le disque et copie le système  (0 à 90 %)
+  bismo-installer finir   < goûts   compte, langue, démarrage              (90 à 100 %)
+
+Écrit « PROGRES n » et, en cas d'échec, « ERREUR phrase ». Rien n'est écrit sur un disque avant « poser ».
+"""
+import json, os, re, shutil, subprocess, sys, unicodedata
+
+IMAGE = "/run/archiso/bootmnt/arch/x86_64/airootfs.sfs"
+CIBLE = "/mnt/bismo"
+ETAT = "/run/bismo-installation.json"
+MIN = 25 * 10**9          # place minimale pour Bismo
+GPT_ESP, GPT_BOOT, GPT_RACINE = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B", "BC13C2FF-59E6-4262-A352-B275FD6F7172", "4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709"
+
+
+class Souci(Exception):
+    """Une erreur qu'on peut expliquer à la personne."""
+
+
+def dire(n):
+    print(f"PROGRES {n}", flush=True)
+
+
+def lance(*c, entree=None, verifie=True):
+    r = subprocess.run(c, input=entree, capture_output=True, text=True)
+    if verifie and r.returncode:
+        raise RuntimeError(f"{' '.join(c)} : {r.stderr.strip() or r.stdout.strip()}")
+    return r.stdout
+
+
+def lister(chemin=None):
+    c = ["lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,MODEL,RO,PTTYPE,PARTTYPE,PARTN,START,LOG-SEC,MOUNTPOINTS"]
+    return json.loads(lance(*c, *([chemin] if chemin else [])))["blockdevices"]
+
+
+def branches(b):
+    yield b
+    for e in b.get("children", []):
+        yield from branches(e)
+
+
+def occupe(b):
+    """Vrai si quelque chose de ce disque sert en ce moment : c'est la clé, ou un disque déjà ouvert."""
+    return any(m for x in branches(b) for m in (x["mountpoints"] or [])) or any(x["fstype"] == "iso9660" or (x["label"] or "").startswith("BISMO_CLE") for x in branches(b))
+
+
+def regarder(p):
+    """Ouvre une partition en lecture seule : (a-t-elle Windows ?, a-t-elle Linux ?, octets utilisés)."""
+    d = "/run/bismo-regard"
+    os.makedirs(d, exist_ok=True)
+    if subprocess.run(["mount", "-o", "ro", p["path"], d], capture_output=True).returncode:
+        return False, False, int(p["size"])
+    try:
+        s = os.statvfs(d)
+        win = any(n.lower() == "windows" and os.path.isdir(f"{d}/{n}/System32") for n in os.listdir(d))
+        lin = any(os.path.exists(f"{d}/{r}etc/os-release") or os.path.islink(f"{d}/{r}etc/os-release") for r in ("", "@/"))
+        return win, lin, (s.f_blocks - s.f_bfree) * s.f_frsize
+    finally:
+        subprocess.run(["umount", d])
+
+
+def retrecir(p, disque):
+    """Peut-on réduire ce Windows ? Renvoie (dict ou None, raison en clair)."""
+    if not os.path.isdir("/sys/firmware/efi") or disque["pttype"] != "gpt":
+        return None, "Ce PC démarre à l’ancienne : je ne sais pas cohabiter avec Windows ici."
+    if not any((x["parttype"] or "").upper() == GPT_ESP for x in branches(disque)):
+        return None, "Je ne trouve pas le démarrage de Windows sur ce disque."
+    r = subprocess.run(["ntfsresize", "--info", "--force", "--no-progress-bar", p["path"]], capture_output=True, text=True)
+    m = re.search(r"You might resize at (\d+) bytes", r.stdout)
+    if r.returncode or not m:
+        return None, "Windows est en veille ou mal éteint. Éteins-le complètement, puis reviens."
+    mini = int(int(m[1]) * 1.05) + 8 * 10**9  # Windows garde un peu d'air
+    if int(p["size"]) - mini < MIN + 10**9:
+        return None, "Il n’y a pas assez de place libre à côté de Windows."
+    return {"partition": p["path"], "taille": int(p["size"]), "min": mini}, ""
+
+
+def disques():
+    sortie = []
+    for b in lister():
+        if b["type"] != "disk" or b["ro"] or int(b["size"]) < MIN or re.match(r"zram|loop|fd|sr|ram", b["name"]) or occupe(b):
+            continue
+        d = {"chemin": b["path"], "nom": (b["model"] or b["name"]).strip(), "taille": int(b["size"]), "contenu": "vide", "occupe": 0, "cote": None, "raison": ""}
+        for p in branches(b):
+            fs = p["fstype"]
+            if not fs or p is b and b.get("children"):
+                continue
+            if d["contenu"] == "vide" and fs != "swap":
+                d["contenu"] = "donnees"
+            if fs == "BitLocker":
+                d["contenu"], d["raison"] = "windows", "Windows est chiffré (BitLocker). Désactive-le dans Windows, puis reviens."
+                d["occupe"] += int(p["size"])
+                continue
+            if fs in ("ntfs", "ext4", "btrfs", "xfs", "vfat", "exfat"):
+                win, lin, pris = regarder(p)
+                d["occupe"] += pris
+                if win:
+                    d["contenu"] = "windows"
+                    d["cote"], d["raison"] = retrecir(p, b)
+                elif lin and d["contenu"] != "windows":
+                    d["contenu"] = "linux"
+            elif fs != "swap":
+                d["occupe"] += int(p["size"])
+        sortie.append(d)
+    print(json.dumps(sortie, ensure_ascii=False))
+
+
+def attendre():
+    lance("udevadm", "settle", "--timeout=10", verifie=False)
+
+
+def nouvelle(disque, avant):
+    """La partition apparue depuis « avant »."""
+    attendre()
+    n = [x["path"] for x in branches(lister(disque)[0]) if x["type"] == "part" and x["path"] not in avant]
+    if len(n) != 1:
+        raise RuntimeError(f"partitions inattendues sur {disque} : {n}")
+    return n[0]
+
+
+def ajouter(disque, regle):
+    avant = [x["path"] for x in branches(lister(disque)[0])]
+    lance("sfdisk", "--no-reread", "--no-tell-kernel", "--append", disque, entree=regle + "\n")
+    lance("partx", "-u", disque, verifie=False)
+    return nouvelle(disque, avant)
+
+
+def poser(plan):
+    if not os.path.isdir("/sys/firmware/efi"):
+        raise Souci("Ce PC est trop ancien pour l’installation (pas d’UEFI). L’essai depuis la clé marche.")
+    if not os.path.exists(IMAGE):
+        raise Souci("Je ne retrouve plus la clé USB. Rebranche-la et recommence.")
+    b = next((x for x in lister() if x["path"] == plan["disque"] and x["type"] == "disk"), None)
+    if not b or occupe(b) or int(b["size"]) < MIN:
+        raise Souci("Ce disque n’est pas utilisable. Rien n’a été modifié.")
+    dire(1)
+    if plan["mode"] == "cote":
+        p = next((x for x in branches(b) if x["path"] == plan["partition"]), None)
+        possible, raison = retrecir(p, b) if p else (None, "Windows a changé de place.")
+        place = int(plan["place"])
+        if not possible:
+            raise Souci(raison + " Rien n’a été modifié.")
+        reste = (int(p["size"]) - place) // 2**20 * 2**20
+        if place < MIN or reste < possible["min"]:
+            raise Souci("La place demandée ne tient pas. Rien n’a été modifié.")
+        # une répétition sans rien écrire, puis le vrai : le contenu d'abord, la partition ensuite
+        for essai in (["--no-action"], []):
+            r = subprocess.run(["ntfsresize", *essai, "--force", "--force", "--no-progress-bar", "--size", str(reste - 2**20), p["path"]], input="y\n", capture_output=True, text=True)
+            if r.returncode:
+                print(r.stdout, r.stderr, file=sys.stderr)
+                raise Souci("Je n’ai pas réussi à faire de la place à côté de Windows." + (" Rien n’a été modifié." if essai else " Démarre Windows et laisse-le vérifier son disque."))
+        lance("sfdisk", "--no-reread", "--no-tell-kernel", "-N", str(p["partn"]), b["path"], entree=f", {reste // int(b['log-sec'])}\n")
+        lance("partx", "-u", b["path"], verifie=False)
+        attendre()
+        esp = next(x["path"] for x in branches(b) if (x["parttype"] or "").upper() == GPT_ESP)
+        demarrage = ajouter(b["path"], f"size=1GiB, type={GPT_BOOT}, name=Bismo-demarrage")
+        racine = ajouter(b["path"], f"type={GPT_RACINE}, name=Bismo")
+    else:
+        lance("wipefs", "--all", "--force", b["path"])
+        lance("sfdisk", "--wipe=always", "--wipe-partitions=always", b["path"], entree=f"label: gpt\nsize=1GiB, type={GPT_ESP}, name=Bismo-demarrage\ntype={GPT_RACINE}, name=Bismo\n")
+        attendre()
+        ps = [x["path"] for x in branches(lister(b["path"])[0]) if x["type"] == "part"]
+        demarrage, racine, esp = ps[0], ps[1], None
+    dire(3)
+    lance("mkfs.fat", "-F32", "-n", "BISMO", demarrage)
+    lance("mkfs.btrfs", "-f", "-L", "Bismo", racine)
+    os.makedirs(CIBLE, exist_ok=True)
+    lance("mount", racine, CIBLE)
+    for v in ("@", "@home", "@log", "@copies"):
+        lance("btrfs", "subvolume", "create", f"{CIBLE}/{v}")
+    lance("umount", CIBLE)
+    o = "noatime,compress=zstd:1"
+    for v, ou in (("@", ""), ("@home", "home"), ("@log", "var/log")):
+        os.makedirs(f"{CIBLE}/{ou}", exist_ok=True)
+        lance("mount", "-o", f"{o},subvol={v}", racine, f"{CIBLE}/{ou}")
+    os.makedirs(f"{CIBLE}/boot", exist_ok=True)
+    lance("mount", "-o", "fmask=0077,dmask=0077", demarrage, f"{CIBLE}/boot")
+    if esp:
+        os.makedirs(f"{CIBLE}/efi", exist_ok=True)
+        lance("mount", "-o", "fmask=0077,dmask=0077", esp, f"{CIBLE}/efi")
+    dire(5)
+    p = subprocess.Popen(["unsquashfs", "-f", "-percentage", "-d", CIBLE, IMAGE], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+    vu = 5
+    for l in p.stdout:
+        m = re.fullmatch(r"\s*(\d{1,3})\s*%?\s*", l)  # d'autres lignes commencent par un nombre de fichiers
+        if m and int(m[1]) <= 100 and 5 + int(m[1]) * .85 >= vu + 1:
+            vu = 5 + int(int(m[1]) * .85)
+            dire(vu)
+    fautes = p.stderr.read()
+    if p.wait():
+        print(fautes, file=sys.stderr)
+        raise Souci("La copie s’est arrêtée. La clé USB est peut-être abîmée.")
+    with open(ETAT, "w") as f:
+        json.dump({"racine": racine, "demarrage": demarrage, "esp": esp}, f)
+    dire(90)
+
+
+def ecrire(chemin, texte, droits=0o644):
+    c = f"{CIBLE}/{chemin}"
+    os.makedirs(os.path.dirname(c), exist_ok=True)
+    if os.path.lexists(c):
+        os.unlink(c)
+    with open(c, "w") as f:
+        f.write(texte)
+    os.chmod(c, droits)
+
+
+def dedans(*c, entree=None):
+    return lance("arch-chroot", CIBLE, *c, entree=entree)
+
+
+def simple(texte, defaut):
+    """« Zoé-Ève » devient « zoe-eve » : lettres, chiffres et tirets, commence par une lettre."""
+    s = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:30].strip("-")
+    return s if re.match(r"[a-z]", s) else defaut
+
+
+def inscrire(p):
+    """Ajoute Bismo en tête du menu de démarrage du PC : bootctl ne le fait pas depuis un chroot."""
+    x = json.loads(lance("lsblk", "-J", "-o", "PKNAME,PARTN", p))["blockdevices"][0]
+    for n in re.findall(r"^Boot([0-9A-F]{4})\*? Bismo\b", lance("efibootmgr"), re.M):
+        lance("efibootmgr", "-q", "-b", n, "-B")  # une ancienne installation
+    lance("efibootmgr", "-q", "--create", "--disk", f"/dev/{x['pkname']}", "--part", str(x["partn"]), "--label", "Bismo", "--loader", r"\EFI\systemd\systemd-bootx64.efi")
+    if not re.search(r"^Boot[0-9A-F]{4}\* Bismo\b", lance("efibootmgr"), re.M):
+        raise Souci("Bismo est copié, mais ce PC refuse de l’ajouter à son menu de démarrage.")
+
+
+def finir(g):
+    with open(ETAT) as f:
+        e = json.load(f)
+    regles = {"locale": r"[a-z]{2}_[A-Z]{2}\.UTF-8", "clavier": r"[a-z]{2}", "variante": r"[a-z]*", "fuseau": r"[A-Za-z_]+/[A-Za-z_]+", "ambiance": r"auto|clair|sombre", "fond": r"Bismo[A-Za-z]*", "horloge": r"lettres|chiffres|aiguilles", "photo": r"[^/]+\.png"}
+    for k, r in regles.items():
+        if not re.fullmatch(r, g[k]):
+            raise RuntimeError(f"valeur refusée pour {k}")
+    if not g["mdp"] or re.search(r"[\n\r:]", g["prenom"]) or "\n" in g["mdp"]:
+        raise RuntimeError("compte incomplet")
+    # ---- ce qui ne sert qu'à la clé
+    with open("/usr/share/bismo/cle/a-retirer") as f:
+        for c in f.read().split():
+            c = f"{CIBLE}/{c.lstrip('/')}"
+            if os.path.isdir(c) and not os.path.islink(c):
+                shutil.rmtree(c)
+            elif os.path.lexists(c):
+                os.unlink(c)
+    if subprocess.run(["arch-chroot", CIBLE, "id", "cle"], capture_output=True).returncode == 0:
+        dedans("userdel", "-r", "cle")
+    ecrire("etc/machine-id", "uninitialized\n")
+    # ---- langue, clavier, heure, nom
+    ecrire("etc/locale.gen", "".join(f"{l} UTF-8\n" for l in sorted({g["locale"], "en_US.UTF-8"})))
+    dedans("locale-gen")
+    ecrire("etc/locale.conf", f"LANG={g['locale']}\n")
+    console = {"gb": "uk", "be": "be-latin1", "ch": "fr_CH", "ca": "cf"}.get(g["clavier"], g["clavier"])
+    ecrire("etc/vconsole.conf", f"KEYMAP={console}\nXKBLAYOUT={g['clavier']}\n" + (f"XKBVARIANT={g['variante']}\n" if g["variante"] else ""))
+    lien = f"{CIBLE}/etc/localtime"
+    if os.path.lexists(lien):
+        os.unlink(lien)
+    os.symlink(f"../usr/share/zoneinfo/{g['fuseau']}", lien)
+    if e["esp"]:
+        ecrire("etc/adjtime", "0.0 0 0.0\n0\nLOCAL\n")  # Windows garde l'horloge du PC à l'heure locale : on fait pareil, sinon chacun dérègle l'autre
+    pc = simple(g["pc"], "bismo")
+    ecrire("etc/hostname", pc + "\n")
+    ecrire("etc/machine-info", f'PRETTY_HOSTNAME="{re.sub(r"[^\w \-’]", "", g["pc"])}"\n')
+    ecrire("etc/hosts", f"127.0.0.1 localhost\n::1 localhost\n127.0.1.1 {pc}\n")
+    dire(92)
+    # ---- le compte
+    nom = simple(g["prenom"], "moi")
+    if subprocess.run(["arch-chroot", CIBLE, "getent", "passwd", nom], capture_output=True).returncode == 0:
+        nom += "1"
+    dedans("useradd", "-m", "-G", "wheel", "-c", g["prenom"], "-s", "/bin/bash", nom)
+    dedans("chpasswd", entree=f"{nom}:{g['mdp']}\n")
+    dedans("passwd", "-l", "root")
+    ecrire("etc/sudoers.d/10-wheel", "%wheel ALL=(ALL:ALL) ALL\n", 0o440)
+    maison = f"home/{nom}"
+    photo = f"{CIBLE}/usr/share/plasma/avatars/{g['photo']}"
+    if os.path.exists(photo):
+        shutil.copy(photo, f"{CIBLE}/{maison}/.face")
+        # l'écran de connexion et les Réglages lisent la photo ici
+        os.makedirs(f"{CIBLE}/var/lib/AccountsService/icons", exist_ok=True)
+        os.makedirs(f"{CIBLE}/var/lib/AccountsService/users", exist_ok=True)
+        shutil.copy(photo, f"{CIBLE}/var/lib/AccountsService/icons/{nom}")
+        ecrire(f"var/lib/AccountsService/users/{nom}", f"[User]\nIcon=/var/lib/AccountsService/icons/{nom}\nSystemAccount=false\n", 0o600)
+    ecrire(f"{maison}/.config/bismo-accueil", f"ambiance={g['ambiance']}\nfond={g['fond']}\nhorloge={g['horloge']}\n")
+    ecrire(f"{maison}/.config/kxkbrc", f"[Layout]\nUse=true\nLayoutList={g['clavier']}\nVariantList={g['variante']}\n")
+    dedans("chown", "-R", f"{nom}:{nom}", f"/{maison}")
+    # ---- le Wi-Fi déjà configuré ici suit
+    src, dst = "/etc/NetworkManager/system-connections", f"{CIBLE}/etc/NetworkManager/system-connections"
+    os.makedirs(dst, 0o700, exist_ok=True)
+    for f in os.listdir(src) if os.path.isdir(src) else []:
+        shutil.copy(f"{src}/{f}", f"{dst}/{f}")
+        os.chmod(f"{dst}/{f}", 0o600)
+    dire(94)
+    # ---- les paquets : Arch figé à la date de cette version, plus les nôtres
+    v = json.load(open(f"{CIBLE}/etc/bismo/version.json"))
+    ecrire("etc/pacman.conf", open("/usr/share/bismo/cle/pacman.conf").read())
+    serveur = re.search(r"^SERVEUR=(https?://\S+)", open(f"{CIBLE}/etc/bismo/maj.conf").read(), re.M)
+    nous = f"{serveur[1].rstrip('/')}/versions/{v['version']}" if serveur else ""
+    ecrire("etc/pacman.d/mirrorlist", f"# Version {v['version']} de Bismo : Arch tel qu'il était ce jour-là. Changé par les mises à jour\nCacheServer = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n" + (f"Server = {nous}/arch\n" if nous else "") + f"Server = https://archive.archlinux.org/repos/{v['date']}/$repo/os/$arch\n")
+    ecrire("etc/pacman.d/bismo", f"[bismo]\nSigLevel = Required DatabaseRequired\nServer = {nous}\n" if nous else "")
+    # ---- les clés qui vérifient les paquets : propres à chaque PC
+    dedans("pacman-key", "--init")
+    dedans("pacman-key", "--populate", "archlinux", "bismo")
+    dire(95)
+    # ---- démarrage
+    ident = lambda p: lance("blkid", "-s", "UUID", "-o", "value", p).strip()
+    r, d = ident(e["racine"]), ident(e["demarrage"])
+    o = "noatime,compress=zstd:1"
+    ecrire("etc/fstab", "".join(f"UUID={r} {ou} btrfs {o},subvol={v} 0 0\n" for v, ou in (("@", "/"), ("@home", "/home"), ("@log", "/var/log")))
+           + f"UUID={d} /boot vfat fmask=0077,dmask=0077 0 2\n" + (f"UUID={ident(e['esp'])} /efi vfat fmask=0077,dmask=0077,nofail 0 2\n" if e["esp"] else ""))
+    noyau = next(n for n in sorted(os.listdir(f"{CIBLE}/usr/lib/modules"), reverse=True) if os.path.exists(f"{CIBLE}/usr/lib/modules/{n}/vmlinuz"))
+    shutil.copy(f"{CIBLE}/usr/lib/modules/{noyau}/vmlinuz", f"{CIBLE}/boot/vmlinuz-linux")
+    ecrire("etc/mkinitcpio.conf", "MODULES=()\nBINARIES=()\nFILES=()\nHOOKS=(base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck)\n")
+    ecrire("etc/mkinitcpio.d/linux.preset", 'ALL_kver="/boot/vmlinuz-linux"\nPRESETS=(\'default\' \'fallback\')\ndefault_image="/boot/initramfs-linux.img"\nfallback_image="/boot/initramfs-linux-fallback.img"\nfallback_options="-S autodetect"\n')
+    dedans("mkinitcpio", "-P")
+    dire(97)
+    esp = f"{CIBLE}/efi" if e["esp"] else f"{CIBLE}/boot"
+    secours, garde = f"{esp}/EFI/BOOT/BOOTX64.EFI", "/run/bismo-secours.efi"
+    if e["esp"] and os.path.exists(secours):
+        shutil.copy(secours, garde)  # celui de Windows reste le sien
+    dedans("bootctl", "install", *(["--esp-path=/efi", "--boot-path=/boot"] if e["esp"] else ["--esp-path=/boot"]))
+    if e["esp"] and os.path.exists(garde):
+        shutil.copy(garde, secours)
+    inscrire(e["esp"] or e["demarrage"])
+    base = f"root=UUID={r} rootflags=subvol=@ rw"
+    ecrire("boot/loader/entries/bismo.conf", f"title Bismo\nsort-key bismo-1\nlinux /vmlinuz-linux\ninitrd /initramfs-linux.img\noptions {base} quiet splash loglevel=3 systemd.show_status=auto vt.global_cursor_default=0 panic=10\n")
+    ecrire("boot/loader/entries/bismo-secours.conf", f"title Bismo (secours)\nsort-key bismo-3\nlinux /vmlinuz-linux\ninitrd /initramfs-linux-fallback.img\noptions {base}\n")
+    # pas de « default » : le tri suffit, et il laisse passer devant la copie d'avant si une mise à jour échoue
+    ecrire(("efi" if e["esp"] else "boot") + "/loader/loader.conf", f"timeout {5 if e['esp'] else 0}\nconsole-mode keep\neditor no\nauto-firmware no\n")
+    dedans("ldconfig")
+    dedans("/usr/lib/systemd/systemd-update-done")  # sinon le premier démarrage refait tout ça
+    dire(99)
+    lance("sync")
+    lance("umount", "-R", CIBLE)
+    os.unlink(ETAT)
+    dire(100)
+
+
+def main():
+    if os.geteuid():
+        sys.exit("à lancer en administrateur")
+    quoi = sys.argv[1] if len(sys.argv) == 2 else ""
+    if quoi == "disques":
+        return disques()
+    if quoi not in ("poser", "finir"):
+        sys.exit(__doc__)
+    try:
+        {"poser": poser, "finir": finir}[quoi](json.load(sys.stdin))
+    except Souci as e:
+        subprocess.run(["umount", "-R", CIBLE], capture_output=True)  # on peut réessayer sans redémarrer
+        print(f"ERREUR {e}", flush=True)
+        sys.exit(1)
+    except Exception as e:
+        print(repr(e), file=sys.stderr)
+        print("ERREUR Quelque chose a bloqué pendant l’installation. Redémarre sur la clé pour réessayer.", flush=True)
+        sys.exit(1)
+
+
+main()

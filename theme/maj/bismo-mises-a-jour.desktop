@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Updates
+Name[fr]=Mises à jour
+Comment=Keep Bismo up to date
+Comment[fr]=Garder Bismo à jour
+Keywords=update;upgrade;version;
+Keywords[fr]=mise à jour;màj;version;nouveautés;
+Exec=bismo-mises-a-jour
+Icon=bismo-maj
+Categories=System;Settings;
+StartupWMClass=bismo-mises-a-jour

@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "BismoGeode",
+    "Name": "Geode",
+    "Name[fr]": "Géode",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  }
+}

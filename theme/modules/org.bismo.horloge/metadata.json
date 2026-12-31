@@ -1,0 +1,13 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.bismo.horloge",
+    "Name": "Horloge",
+    "Description": "L’heure posée sur le fond d’écran, en lettres ou en chiffres",
+    "Icon": "preferences-system-time",
+    "Category": "Date and Time",
+    "License": "GPL-3.0-or-later",
+    "Authors": [{ "Name": "Bismo" }]
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

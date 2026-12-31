@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Bismo
+Description=Kubi dort et gagne ses couches pendant le démarrage
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/bismo
+ScriptFile=/usr/share/plymouth/themes/bismo/bismo.script

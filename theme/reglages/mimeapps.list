@@ -1,0 +1,6 @@
+[Default Applications]
+text/html=explore.desktop
+application/xhtml+xml=explore.desktop
+x-scheme-handler/http=explore.desktop
+x-scheme-handler/https=explore.desktop
+inode/directory=org.kde.dolphin.desktop

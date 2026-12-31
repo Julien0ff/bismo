@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "BismoBrume",
+    "Name": "Mist",
+    "Name[fr]": "Brume",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  }
+}

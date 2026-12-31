@@ -1,0 +1,9 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=Surveille les mises à jour de Bismo
+PartOf=graphical-session.target
+[Path]
+PathChanged=/var/lib/bismo/maj/avis
+Unit=bismo-maj-avis.service
+[Install]
+WantedBy=graphical-session.target

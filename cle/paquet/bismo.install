@@ -1,0 +1,14 @@
+bismo_maj() {
+  local n; for n in bismo-maj-chercher.timer bismo-maj-appliquer bismo-maj-confirmer bismo-maj-retour; do systemctl enable $n >/dev/null 2>&1 || echo "Bismo : $n n'a pas pu être activé"; done
+  systemctl --global enable bismo-maj-avis.path bismo-maj-avis.service bismo-lien.service >/dev/null 2>&1
+}
+post_install() {
+  # le fichier de réglage appartient à plymouth : on y choisit seulement notre thème
+  plymouth-set-default-theme bismo
+  # un par un : un seul absent empêcherait tous les autres
+  local n; for n in sddm NetworkManager bluetooth power-profiles-daemon systemd-timesyncd; do systemctl enable $n >/dev/null 2>&1 || echo "Bismo : $n n'a pas pu être activé"; done
+  bismo_maj
+  systemctl set-default graphical.target >/dev/null 2>&1
+  /usr/lib/bismo/noms-des-apps
+}
+post_upgrade() { bismo_maj; /usr/lib/bismo/noms-des-apps; }

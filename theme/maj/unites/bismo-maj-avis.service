@@ -1,0 +1,9 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=Prévient quand une mise à jour de Bismo est prête
+After=graphical-session.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bismo-maj avis
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,7 @@
+[Event/newScreenshotSaved]
+Action=Popup|Sound
+Sound=screen-capture
+
+[Event/recordingSaved]
+Action=Popup|Sound
+Sound=completion-success

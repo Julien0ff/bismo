@@ -1,0 +1,18 @@
+{
+  "KPackageStructure": "KWin/Effect",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ],
+    "Category": "Appearance",
+    "Description": "Les menus et les bulles grandissent en apparaissant",
+    "EnabledByDefault": true,
+    "Id": "bismo_menus",
+    "License": "GPL-2.0-or-later",
+    "Name": "Menus de Bismo"
+  },
+  "X-KDE-Ordering": 60,
+  "X-Plasma-API": "javascript"
+}

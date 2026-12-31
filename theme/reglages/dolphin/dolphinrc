@@ -1,0 +1,16 @@
+[General]
+ShowStatusBar=Disabled
+ShowFullPathInTitlebar=false
+GlobalViewProps=true
+ShowZoomSlider=false
+RememberOpenedTabs=false
+
+[IconsMode]
+IconSize=96
+PreviewSize=96
+TextWidthIndex=1
+UseSystemFont=true
+
+[MainWindow]
+MenuBar=Disabled
+ToolBarsMovable=Disabled

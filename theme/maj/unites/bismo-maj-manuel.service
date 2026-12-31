@@ -1,0 +1,6 @@
+[Unit]
+Description=Cherche et télécharge une mise à jour de Bismo, à la demande
+ConditionKernelCommandLine=!archisobasedir
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bismo-maj chercher manuel

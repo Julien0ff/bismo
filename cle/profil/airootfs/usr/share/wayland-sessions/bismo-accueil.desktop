@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Accueil de Bismo
+Exec=/usr/bin/bismo-session-cle
+Type=Application
+DesktopNames=KDE

@@ -1,0 +1,5 @@
+<resources>
+    <style name="Bismo" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/fond</item></style>
+    <style name="Invisible" parent="android:Theme.Translucent.NoTitleBar" />
+    <color name="fond">#dfe0f6</color>
+</resources>

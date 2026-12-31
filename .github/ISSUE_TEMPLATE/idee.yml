@@ -1,0 +1,9 @@
+name: Une idée
+description: Proposer quelque chose
+labels: [idée]
+body:
+  - type: textarea
+    attributes: { label: Quel est le besoin ?, description: "Dans quelle situation ça te manque." }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Comment tu le vois ?, description: "Un croquis est le bienvenu." }

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Bismo
+Name[fr]=Installer Bismo
+Exec=/usr/bin/bismo-accueil
+Icon=bismo-logo
+Categories=System;

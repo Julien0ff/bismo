@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Explore
+GenericName=Web Browser
+GenericName[fr]=Navigateur web
+Comment=Browse the web without ads
+Comment[fr]=Naviguer sur le Web sans publicité
+Exec=explore %U
+Icon=explore
+Terminal=false
+StartupNotify=true
+StartupWMClass=explore
+Categories=Network;WebBrowser;
+Keywords=internet;web;navigateur;browser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/explore;

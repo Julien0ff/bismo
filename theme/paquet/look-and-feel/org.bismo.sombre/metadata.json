@@ -1,0 +1,15 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Id": "org.bismo.sombre",
+    "Name": "Bismo sombre",
+    "License": "GPL-3.0-or-later",
+    "Version": "0.1",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  },
+  "X-Plasma-APIVersion": "2"
+}

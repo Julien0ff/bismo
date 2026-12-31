@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "BismoTemple",
+    "Name": "Steps",
+    "Name[fr]": "Marches",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  }
+}

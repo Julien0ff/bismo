@@ -1,0 +1,22 @@
+# Explore, le navigateur de Foxy, préinstallé dans Bismo. Reprend le paquet Linux officiel publié sur GitHub.
+pkgname=explore-bin
+pkgver=2.4.6
+pkgrel=1
+pkgdesc="Navigateur web léger : onglets verticaux, bloqueur de publicités intégré"
+arch=(x86_64)
+url="https://explore.thefoxy.me"
+license=(GPL-3.0-only)
+depends=(webkit2gtk-4.1 gtk3 gst-plugins-good gst-libav)
+optdepends=('org.freedesktop.secrets: garder la clé des mots de passe')
+options=(!strip !debug)
+source=("https://github.com/Julien0ff/explore-app/releases/download/v$pkgver/Explore_${pkgver}_amd64.deb"
+        explore.desktop)
+noextract=("Explore_${pkgver}_amd64.deb")
+sha256sums=('b2c5e3bf066c81c54095123f9b268298269c638f90edde68c5821a8c358f5ca0'
+            '45f89caedc778786cac07e76f27bdacf4e85ebc6a5c3620a8db2dc230ec57296')
+package() {
+  bsdtar -xOf "Explore_${pkgver}_amd64.deb" data.tar.gz | bsdtar -xf - -C "$pkgdir"
+  # leur fichier de menu ne dit pas que c'est un navigateur : le nôtre le remplace
+  rm "$pkgdir/usr/share/applications/Explore.desktop"
+  install -Dm644 explore.desktop "$pkgdir/usr/share/applications/explore.desktop"
+}

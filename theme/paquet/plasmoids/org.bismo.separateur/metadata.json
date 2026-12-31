@@ -1,0 +1,5 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": { "Id": "org.bismo.separateur", "Name": "Séparateur de Bismo", "Description": "Un trait discret entre deux groupes de la barre", "Icon": "bismo-logo", "Category": "Miscellaneous", "License": "GPL-3.0-or-later", "Authors": [ { "Name": "Bismo" } ] },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

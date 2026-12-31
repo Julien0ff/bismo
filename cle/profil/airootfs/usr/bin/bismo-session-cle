@@ -1,0 +1,8 @@
+#!/bin/bash
+# Session de la clé : l'accueil d'abord, seul à l'écran. Quand on le quitte, le bureau d'essai s'ouvre.
+export XDG_CURRENT_DESKTOP=KDE QT_QPA_PLATFORM=wayland
+kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1 --exit-with-session=/usr/bin/bismo-accueil
+unset QT_QPA_PLATFORM
+# « Installer Bismo » sur le bureau d'essai (exécutable, sinon Plasma demande s'il faut lui faire confiance)
+xdg-user-dirs-update; install -Dm755 /usr/share/applications/bismo-installer.desktop "$(xdg-user-dir DESKTOP)/bismo-installer.desktop"
+exec /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland

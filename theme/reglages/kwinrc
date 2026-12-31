@@ -1,0 +1,12 @@
+[org.kde.kdecoration2]
+library=org.bismo.fenetres
+theme=Bismo
+ButtonsOnLeft=
+ButtonsOnRight=IAX
+
+[Plugins]
+bismo_fenetresEnabled=true
+bismo_menusEnabled=true
+scaleEnabled=false
+squashEnabled=false
+fadingpopupsEnabled=false

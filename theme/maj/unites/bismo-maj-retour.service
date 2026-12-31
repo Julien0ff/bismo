@@ -1,0 +1,14 @@
+[Unit]
+Description=Remet la version précédente de Bismo
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target
+Before=basic.target display-manager.service
+ConditionKernelCommandLine=rootflags=subvol=@avant
+FailureAction=none
+[Service]
+Type=oneshot
+SuccessExitStatus=SIGTERM
+ExecStart=/usr/bin/bismo-maj retour
+[Install]
+WantedBy=basic.target

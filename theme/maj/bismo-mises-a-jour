@@ -1,0 +1,2 @@
+#!/bin/sh
+exec bismo-accueil --nom bismo-mises-a-jour --qml /usr/share/bismo/maj "$@"

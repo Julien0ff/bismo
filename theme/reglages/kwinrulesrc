@@ -1,0 +1,20 @@
+[General]
+count=2
+rules=bismo-fichiers,bismo-choisir
+
+[bismo-fichiers]
+Description=Fichiers : taille de départ, puis la dernière choisie
+size=1060,700
+sizerule=4
+wmclass=org.kde.dolphin
+wmclassmatch=1
+types=1
+
+[bismo-choisir]
+Description=Choisir un fichier : appartient à l'app qui demande, pas à la barre
+skiptaskbar=true
+skiptaskbarrule=2
+skipswitcher=true
+skipswitcherrule=2
+wmclass=org.freedesktop.impl.portal.desktop.kde
+wmclassmatch=1

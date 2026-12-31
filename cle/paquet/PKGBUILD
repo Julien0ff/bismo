@@ -1,0 +1,52 @@
+# Tout ce qui fait Bismo, en un seul paquet : thème, barre, fenêtres, réglages, accueil et installateur.
+pkgname=bismo
+pkgver=0 # posé par fabriquer.sh depuis version.json
+pkgrel=1
+pkgdesc="Le bureau Bismo"
+arch=(x86_64)
+license=(GPL-3.0-or-later OFL-1.1)
+depends=(plasma-desktop plasma-workspace kwin kdecoration systemsettings sddm plymouth plasma-nm plasma-pa powerdevil power-profiles-daemon bluedevil bluez accountsservice kscreen qt6-multimedia qt6-multimedia-ffmpeg qt6-tools explore-bin python libnotify btrfs-progs kdeconnect python-gobject qrencode xdg-desktop-portal-kde)
+makedepends=(cmake extra-cmake-modules)
+options=(!debug)
+install=bismo.install
+backup=(etc/bismo/maj.conf)
+source=(bismo.tar)
+sha256sums=(SKIP)
+# la barre et le style suivent une version précise de Plasma : un paquet refait à chaque nouvelle version
+build() {
+  local n; for n in fenetres barre style reglages-app accueil; do
+    cmake -S theme/$n -B b-$n -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$([ $n = reglages-app ] && echo /usr/local || echo /usr) -DBUILD_TESTING=OFF >/dev/null
+    cmake --build b-$n
+  done
+}
+package() {
+  local n s="$pkgdir/usr/share"; for n in fenetres barre style reglages-app accueil; do DESTDIR="$pkgdir" cmake --install b-$n >/dev/null; done
+  cd theme; mkdir -p "$s"/{plasma,fonts/bismo,kwin/effects} "$pkgdir"/etc/{xdg,skel} "$pkgdir/usr/bin"
+  cp -r paquet/{desktoptheme,look-and-feel,plasmoids,shells,avatars} "$s/plasma/"
+  cp -r paquet/{color-schemes,wallpapers,icons,konsole,sounds,bismo,sddm} "$s/"; mkdir -p "$s/plymouth/themes"; cp -r paquet/plymouth/bismo "$s/plymouth/themes/"
+  cp polices/BismoSans-*.ttf polices/OFL.txt "$s/fonts/bismo/"; cp -r effets/* "$s/kwin/effects/"
+  install -m755 outils/bismo-theme "$pkgdir/usr/bin/"; install -Dm755 outils/noms-des-apps.sh "$pkgdir/usr/lib/bismo/noms-des-apps"
+  cp reglages/{*.notifyrc,kdeglobals,kwinrulesrc,kwinrc,klaunchrc,mimeapps.list} "$pkgdir/etc/xdg/"
+  printf '[Desktop Entry]\nDefaultProfile=Bismo.profile\n' > "$pkgdir/etc/xdg/konsolerc"
+  install -Dm644 reglages/dolphin/dolphinrc "$pkgdir/etc/xdg/dolphinrc"
+  install -Dm644 reglages/dolphin/dolphinui.rc "$pkgdir/usr/local/share/kxmlgui5/dolphin/dolphinui.rc"
+  install -Dm644 reglages/dolphin/directory "$pkgdir/etc/skel/.local/share/dolphin/view_properties/global/.directory"
+  install -Dm644 "paquet/avatars/01 Kubi.png" "$pkgdir/etc/skel/.face"; ln -s .face "$pkgdir/etc/skel/.face.icon"
+  # l'écran de verrouillage est lancé par KWin : lui seul prend notre paquet
+  install -d "$pkgdir/usr/lib/systemd/user/plasma-kwin_wayland.service.d" "$pkgdir/usr/lib/systemd/system/plymouth-quit.service.d" "$pkgdir/etc/xdg/autostart" "$pkgdir/usr/share/libalpm/hooks"
+  printf '[Service]\nEnvironment=PLASMA_DEFAULT_SHELL=org.bismo.verrou\n' > "$pkgdir/usr/lib/systemd/user/plasma-kwin_wayland.service.d/bismo.conf"
+  # la dernière image du démarrage reste jusqu'à ce que la session dessine la sienne
+  printf '[Service]\nExecStart=\nExecStart=-/usr/bin/plymouth quit --retain-splash\n' > "$pkgdir/usr/lib/systemd/system/plymouth-quit.service.d/bismo.conf"
+  printf '[Desktop Entry]\nType=Application\nName=Bismo\nExec=/usr/bin/bismo-premiere-session\nNoDisplay=true\nOnlyShowIn=KDE;\n' > "$pkgdir/etc/xdg/autostart/bismo-premiere-session.desktop"
+  printf '[Trigger]\nOperation=Install\nOperation=Upgrade\nType=Path\nTarget=usr/share/applications/*.desktop\n\n[Action]\nDescription=Noms simples des apps…\nWhen=PostTransaction\nExec=/usr/lib/bismo/noms-des-apps\n' > "$pkgdir/usr/share/libalpm/hooks/bismo-noms.hook"
+  install -Dm644 /dev/stdin "$pkgdir/etc/sddm.conf.d/10-bismo.conf" <<< $'[General]\nDisplayServer=wayland\n\n[Theme]\nCurrent=bismo\nFont=Bismo Sans\nCursorTheme=breeze_cursors\n\n[Wayland]\nCompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1'
+  # les mises à jour
+  install -m755 maj/bismo-maj maj/bismo-mises-a-jour "$pkgdir/usr/bin/"; install -d "$s/bismo/maj" "$pkgdir/usr/lib/systemd/user"; cp maj/qml/*.qml "$s/bismo/maj/"
+  install -m644 maj/unites/bismo-maj-avis.* "$pkgdir/usr/lib/systemd/user/"; for n in maj/unites/*; do case $n in *avis*) ;; *) install -m644 $n "$pkgdir/usr/lib/systemd/system/" ;; esac; done
+  install -Dm644 maj/49-bismo-maj.rules "$s/polkit-1/rules.d/49-bismo-maj.rules"; install -Dm644 maj/maj.conf "$pkgdir/etc/bismo/maj.conf"; install -Dm644 maj/bismo-mises-a-jour.desktop -t "$s/applications/"
+  install -Dm644 maj/cles/bismo.gpg maj/cles/bismo-trusted -t "$s/pacman/keyrings/"
+  # le téléphone
+  install -m755 telephone/bismo-lien telephone/bismo-telephone "$pkgdir/usr/bin/"; install -Dm644 telephone/qml/*.qml -t "$s/bismo/telephone/"; install -Dm644 telephone/bismo-lien.service -t "$pkgdir/usr/lib/systemd/user/"
+  install -Dm644 telephone/bismo-telephone.desktop -t "$s/applications/"; install -Dm644 telephone/kdeconnect.notifyrc -t "$pkgdir/usr/local/share/knotifications6/"
+  chmod -R u=rwX,go=rX "$pkgdir/usr/share" "$pkgdir/etc"; find "$pkgdir" -name '*.orig' -delete
+}

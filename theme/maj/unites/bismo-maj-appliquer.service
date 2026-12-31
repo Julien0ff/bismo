@@ -1,0 +1,13 @@
+[Unit]
+Description=Installe la mise à jour de Bismo
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target system-update-pre.target plymouth-start.service
+Before=shutdown.target system-update.target
+FailureAction=reboot
+[Service]
+Type=oneshot
+SuccessExitStatus=SIGTERM
+ExecStart=/usr/bin/bismo-maj appliquer
+[Install]
+WantedBy=system-update.target

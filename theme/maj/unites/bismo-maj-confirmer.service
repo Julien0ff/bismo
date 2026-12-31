@@ -1,0 +1,12 @@
+[Unit]
+Description=Vérifie que Bismo a bien démarré
+After=display-manager.service
+Before=boot-complete.target
+ConditionKernelCommandLine=!rootflags=subvol=@avant
+ConditionKernelCommandLine=!archisobasedir
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bismo-maj confirmer
+[Install]
+RequiredBy=boot-complete.target

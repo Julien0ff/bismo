@@ -1,0 +1,3 @@
+# la machine d'essai de la clé : la même, avec un démarrage UEFI et de quoi préparer un faux disque Windows
+FROM bismo-vm
+RUN pacman -Sy --noconfirm --needed edk2-ovmf && pacman -Scc --noconfirm

@@ -1,0 +1,5 @@
+[Unit]
+Description=Revient à la version précédente de Bismo
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bismo-maj revenir

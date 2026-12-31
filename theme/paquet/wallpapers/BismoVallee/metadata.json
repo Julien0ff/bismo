@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "BismoVallee",
+    "Name": "Valley",
+    "Name[fr]": "Vallée",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  }
+}

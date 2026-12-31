@@ -1,0 +1,6 @@
+[Dolphin]
+Version=4
+VisibleRoles=CustomizedDetails,Icons_text,Icons_size
+
+[Settings]
+HiddenFilesShown=false

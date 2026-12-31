@@ -1,0 +1,15 @@
+name: Un problème
+description: Quelque chose ne marche pas
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: Que se passe-t-il ?, description: "Ce que tu as fait, ce que tu attendais, ce que tu as vu. Une photo ou une capture aide beaucoup." }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Version de Bismo, placeholder: "2027.1" }
+    validations: { required: true }
+  - type: dropdown
+    attributes: { label: Où ?, options: [Démarrage de la clé USB, Installation, Bureau, Mises à jour, App téléphone, Autre] }
+    validations: { required: true }
+  - type: input
+    attributes: { label: PC ou téléphone, description: "Marque et modèle. Pour un PC, la carte graphique si tu la connais." }

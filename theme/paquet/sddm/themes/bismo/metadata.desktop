@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=Bismo
+Description=L'écran de connexion de Bismo
+Type=sddm-theme
+Version=0.1
+License=GPL-2.0-or-later
+MainScript=Main.qml
+Theme-Id=bismo
+Theme-API=2.0
+QtVersion=6

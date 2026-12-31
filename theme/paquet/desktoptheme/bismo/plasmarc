@@ -1,0 +1,11 @@
+[Wallpaper]
+defaultWallpaperTheme=Bismo
+defaultFileSuffix=.png
+defaultWidth=3840
+defaultHeight=2160
+
+[AdaptiveTransparency]
+enabled=false
+
+[BlurBehindEffect]
+enabled=true

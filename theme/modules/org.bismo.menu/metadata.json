@@ -1,0 +1,6 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": { "Id": "org.bismo.menu", "Name": "Menu de Bismo", "Description": "Apps, fichiers, réglages et calculs, avec Kubi", "Icon": "bismo-logo", "Category": "Application Launchers", "License": "GPL-3.0-or-later", "Authors": [ { "Name": "Bismo" } ] },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [ "org.kde.plasma.launchermenu" ]
+}

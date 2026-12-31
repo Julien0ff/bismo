@@ -1,0 +1,8 @@
+#!/bin/bash
+# Le démarrage de la clé est écrit deux fois dans l'image : 108 Mo de micrologiciels NVIDIA y comptent double.
+# Kubi s'affiche sans eux, et le pilote (avec ses fichiers) est chargé juste après, depuis le système complet.
+build() {
+  local m; for m in "${!_modpaths[@]}"; do [[ $m == */nouveau.ko* ]] && unset "_modpaths[$m]"; done
+  rm -rf "$BUILDROOT/usr/lib/firmware/nvidia"
+}
+help() { echo "Retire le pilote NVIDIA de l'image de démarrage de la clé"; }

@@ -1,0 +1,4 @@
+# le saut de l’icône dans la barre suffit : pas de curseur qui clignote en plus
+[FeedbackStyle]
+BusyCursor=false
+TaskbarButton=true

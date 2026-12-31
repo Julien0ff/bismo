@@ -1,0 +1,7 @@
+// Fabrique le thème sonore « bismo » (format freedesktop) dans theme/paquet/sounds/. Usage : node synthese.js && node monter.js && node paquet.js
+const fs=require('fs'),path=require('path'),{execFile}=require('child_process');const {J,ALIAS}=require('./synthese.js');
+const O=path.join(__dirname,'../paquet/sounds/bismo'),S=path.join(O,'stereo');fs.rmSync(O,{recursive:true,force:true});fs.mkdirSync(S,{recursive:true});
+fs.writeFileSync(path.join(O,'index.theme'),`[Sound Theme]\nName=Bismo\nComment=Sept couches, sept notes\nInherits=freedesktop\nDirectories=stereo\nExample=message-new-instant\n\n[stereo]\nOutputProfile=stereo\n`);
+const T=[['desktop-login','monte/demarrage.wav'],['desktop-logout','monte/extinction.wav'],...Object.keys(J).map(k=>[k,fs.existsSync(path.join(__dirname,`monte/jour/${k}.wav`))?`monte/jour/${k}.wav`:`essais/jour/${k}.wav`])];
+Promise.all(T.map(([n,f])=>new Promise((ok,non)=>execFile('ffmpeg',['-v','error','-y','-i',path.join(__dirname,f),'-map_metadata','-1',...(n==='desktop-logout'?['-t','2.8','-af','afade=t=out:st=1.9:d=0.9']:[]), // KDE attend la fin de ce son pour éteindre : pas de queue inaudible
+  '-c:a','libvorbis','-q:a',n.startsWith('desktop')?'6':'5',path.join(S,n+'.oga')],e=>e?non(e):ok())))).then(()=>{for(const a in ALIAS){if(!fs.existsSync(path.join(S,ALIAS[a]+'.oga')))throw Error('modèle absent : '+a);if(!fs.existsSync(path.join(S,a+'.oga')))fs.symlinkSync(ALIAS[a]+'.oga',path.join(S,a+'.oga'))}console.log(fs.readdirSync(S).length+' sons dans le thème')});

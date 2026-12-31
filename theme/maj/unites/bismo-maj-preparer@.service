@@ -1,0 +1,5 @@
+[Unit]
+Description=Installe la mise à jour de Bismo au redémarrage (%i)
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bismo-maj preparer %i

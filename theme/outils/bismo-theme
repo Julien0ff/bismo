@@ -1,0 +1,18 @@
+#!/bin/bash
+# Thème de Bismo : bismo-theme clair | sombre | auto | basculer
+# « basculer » force l'inverse de ce qu'on voit ; un second appel revient au mode automatique.
+lire() { kreadconfig6 --file kdeglobals --group KDE --key "$1" --default "$2"; }
+fond() { # le fond suit le même choix que les fenêtres
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "desktops().forEach(d=>{d.currentConfigGroup=['Wallpaper','org.kde.image','General'];const m=String(d.readConfig('Image')).match(/\\/wallpapers\\/(Bismo[A-Za-z]*)\\//);if(m){d.writeConfig('Image','file:///usr/share/wallpapers/'+m[1]+'/#$1');d.writeConfig('DynamicMode',$2)}})" >/dev/null
+}
+forcer() { kwriteconfig6 --notify --file kdeglobals --group KDE --key AutomaticLookAndFeel false; plasma-apply-lookandfeel -a "org.bismo.$1"; }
+case "$1" in
+  clair) forcer clair; fond light 3 ;;
+  sombre) forcer sombre; fond dark 2 ;;
+  auto) kwriteconfig6 --notify --file kdeglobals --group KDE --key AutomaticLookAndFeel true; fond day-night 1 ;;
+  basculer)
+    if [ "$(lire AutomaticLookAndFeel true)" = true ]; then
+      [ "$(lire LookAndFeelPackage org.bismo.clair)" = org.bismo.sombre ] && exec "$0" clair || exec "$0" sombre
+    else exec "$0" auto; fi ;;
+  *) echo "Usage : bismo-theme clair | sombre | auto | basculer" >&2; exit 2 ;;
+esac

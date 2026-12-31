@@ -1,0 +1,8 @@
+[Unit]
+Description=Mises à jour de Bismo, une fois par jour
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=1h
+[Install]
+WantedBy=timers.target

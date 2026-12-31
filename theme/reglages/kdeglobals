@@ -1,0 +1,17 @@
+[General]
+font=Bismo Sans,10.5,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Bismo Sans,10.5,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Bismo Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Bismo Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[WM]
+activeFont=Bismo Sans,10.5,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+
+[KDE]
+LookAndFeelPackage=org.bismo.clair
+AutomaticLookAndFeel=true
+DefaultLightLookAndFeel=org.bismo.clair
+DefaultDarkLookAndFeel=org.bismo.sombre
+
+[Sounds]
+Theme=bismo

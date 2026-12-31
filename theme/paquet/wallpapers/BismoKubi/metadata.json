@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "BismoKubi",
+    "Name": "Kubi",
+    "Name[fr]": "Kubi",
+    "License": "CC-BY-SA-4.0",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  }
+}

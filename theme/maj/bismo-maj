@@ -1,0 +1,409 @@
+#!/usr/bin/python3
+"""Les mises à jour de Bismo : une version testée d'Arch (archives datées) et nos propres paquets, ensemble ou pas du tout.
+
+  chercher [manuel]            regarde s'il y a une nouvelle version et la télécharge, sans rien changer au système
+  preparer redemarrer|eteindre l'installera au prochain redémarrage, puis redémarre ou éteint. Ne ferme pas la session : l'app s'en charge, pour que rien ne soit perdu
+  appliquer                    l'installe (seulement dans system-update.target, écran de Kubi)
+  confirmer                    le nouveau système marche : on le garde
+  retour                       on a démarré sur la copie d'avant : on la remet en place
+  revenir                      à la demande : redémarre sur la copie d'avant
+
+Le menu de démarrage compte les essais de « bismo+2.conf ». Sans confirmation, il passe tout seul à la copie « bismo-avant.conf ».
+"""
+import fcntl, glob, json, os, re, shutil, subprocess, sys, threading, time, urllib.request
+
+BASE, ETAT = "/var/lib/bismo/maj", "/var/lib/bismo/maj/etat.json"
+VERSION, REGLAGE = "/etc/bismo/version.json", "/etc/bismo/maj.conf"
+MIROIR, DEPOT = "/etc/pacman.d/mirrorlist", "/etc/pacman.d/bismo"
+HAUT = "/run/bismo-haut"
+ENTREES = "/boot/loader/entries"
+ARCHIVE = "https://archive.archlinux.org/repos/{date}/$repo/os/$arch"
+PROCHE = "https://geo.mirror.pkgbuild.com/$repo/os/$arch"  # rapide : essayé d'abord pour les paquets, jamais pour la liste
+CACHE = "/var/cache/pacman/pkg"
+
+
+def lance(*c, verifie=True, **k):
+    r = subprocess.run(c, capture_output=True, text=True, **k)
+    if verifie and r.returncode:
+        raise RuntimeError(f"{' '.join(c)} : {(r.stderr or r.stdout).strip()[-1500:]}")
+    return r
+
+
+def lire(f, defaut=None):
+    try:
+        with open(f) as x:
+            return json.load(x)
+    except (OSError, ValueError):
+        return {} if defaut is None else defaut
+
+
+def poser(f, texte):
+    """Écrit d'un bloc : jamais de fichier à moitié écrit si le courant saute."""
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f + ".tmp", "w") as x:
+        x.write(texte)
+        x.flush()
+        os.fsync(x.fileno())
+    os.chmod(f + ".tmp", 0o644)
+    os.replace(f + ".tmp", f)
+
+
+def noter(**k):
+    e = lire(ETAT)
+    avant = e.get("etat")
+    e.update(k, quand=int(time.time()))
+    poser(ETAT, json.dumps(e, ensure_ascii=False))
+    if e["etat"] != avant and e["etat"] in ("prete", "a-jour", "annulee"):
+        poser(f"{BASE}/avis", e["etat"])  # la session ne surveille que lui : l'état, lui, change à chaque pour cent
+
+
+def serveur():
+    try:
+        with open(REGLAGE) as f:
+            m = re.search(r"^SERVEUR=(https?://\S+?)/?\s*$", f.read(), re.M)
+            return m[1] if m else ""
+    except OSError:
+        return ""
+
+
+def prendre(url, f):
+    with urllib.request.urlopen(url, timeout=30) as r, open(f, "wb") as x:
+        shutil.copyfileobj(r, x)
+
+
+# ---------------------------------------------------------------- chercher
+def conf_pacman(v):
+    """Un pacman réglé sur la version visée, sans toucher à celui du système."""
+    poser(f"{BASE}/miroir", f"# Version {v['version']} de Bismo : Arch tel qu'il était ce jour-là\nCacheServer = {PROCHE}\nServer = {v['serveur']}/versions/{v['version']}/arch\nServer = {ARCHIVE.format(date=v['date'])}\n")
+    poser(f"{BASE}/depot", f"[bismo]\nSigLevel = Required DatabaseRequired\nServer = {v['serveur']}/versions/{v['version']}\n")
+    with open("/etc/pacman.conf") as f:
+        t = f.read().replace(MIROIR, f"{BASE}/miroir").replace(DEPOT, f"{BASE}/depot")
+    poser(f"{BASE}/pacman.conf", t)
+    os.makedirs(f"{BASE}/db", exist_ok=True)
+    if not os.path.islink(f"{BASE}/db/local"):
+        lance("rm", "-rf", f"{BASE}/db/local")
+        os.symlink("/var/lib/pacman/local", f"{BASE}/db/local")
+    if os.path.exists(f"{BASE}/db/db.lck"):
+        os.unlink(f"{BASE}/db/db.lck")  # reste d'une coupure : le verrou de main() garantit qu'on est seul
+    return ["pacman", "--config", f"{BASE}/pacman.conf", "--dbpath", f"{BASE}/db", "--noconfirm"]
+
+
+def compteur():
+    """Connexion au forfait (partage de téléphone…) : on ne télécharge pas tout seul."""
+    r = lance("nmcli", "-t", "-g", "GENERAL.METERED", "device", "show", verifie=False).stdout
+    return any(l.startswith("yes") for l in r.split())
+
+
+def pese():
+    return sum(os.path.getsize(f) for f in glob.glob(f"{CACHE}/*") + glob.glob(f"{CACHE}/download-*/*") if os.path.isfile(f))
+
+
+def suivre(depart, besoin, fini):
+    while not fini.wait(1):
+        try:
+            noter(progres=min(99, int(100 * (pese() - depart) / max(1, besoin))))
+        except OSError:
+            pass  # un fichier vient d'être renommé
+
+
+def chercher(manuel=False):
+    s, ici = serveur(), lire(VERSION)
+    e = lire(ETAT)
+    if e.get("etat") in ("prete", "installation"):
+        return
+    if not s:
+        return noter(etat="sans-serveur")
+    noter(etat="cherche")
+    try:
+        os.makedirs(BASE, exist_ok=True)
+        for f in ("version.json", "version.json.sig"):
+            prendre(f"{s}/{f}", f"{BASE}/{f}")
+        if lance("pacman-key", "--verify", f"{BASE}/version.json.sig", f"{BASE}/version.json", verifie=False).returncode:
+            raise RuntimeError("signature refusée")
+        v = lire(f"{BASE}/version.json")
+        if not re.fullmatch(r"\d{4}\.\d+", v["version"]) or not re.fullmatch(r"\d{4}/\d\d/\d\d", v["date"]):
+            raise RuntimeError("version illisible")
+    except Exception as x:
+        print(repr(x), file=sys.stderr)
+        return noter(etat="erreur", raison="signature" if "signature" in str(x) else "reseau")
+    rang = lambda n: [int(x) for x in n.split(".")]
+    # jamais en arrière, et pas deux fois une version qui a échoué ici
+    if rang(v["version"]) <= rang(ici.get("version", "0.0")) or v["version"] == e.get("refusee") and not manuel:
+        return noter(etat="a-jour", verifie=int(time.time()))
+    if not manuel and compteur():
+        return noter(etat="forfait", version=v["version"], nouveautes=v.get("nouveautes", []))
+    p = conf_pacman({**v, "serveur": s})
+    noter(etat="telecharge", version=v["version"], date=v["date"], nouveautes=v.get("nouveautes", []), progres=0)
+    fini, fil = threading.Event(), None
+    try:
+        lance(*p, "-Sy")
+        if lance(*p, "-Qu", "archlinux-keyring", verifie=False).stdout:  # sinon un nouvel empaqueteur d'Arch serait refusé
+            lance("pacman", "--config", f"{BASE}/pacman.conf", "--noconfirm", "-U", lance(*p, "-Sp", "archlinux-keyring").stdout.split()[-1])
+        n = len(lance(*p, "-Qu", verifie=False).stdout.split("\n")) - 1
+        libre = shutil.disk_usage("/").free
+        besoin = sum(int(x) for x in lance(*p, "-Su", "-p", "--print-format", "%s").stdout.split() if x.isdigit())
+        if libre < 3 * besoin + 2 * 10**9:
+            return noter(etat="erreur", raison="place")
+        fil = threading.Thread(target=suivre, args=(pese(), besoin, fini))
+        fil.start()
+        lance(*p, "-Suw")
+    except Exception as x:
+        print(repr(x), file=sys.stderr)
+        fini.set()
+        if fil:
+            fil.join()
+        return noter(etat="erreur", raison="conflit" if re.search("could not satisfy|conflict", str(x)) else "telechargement")
+    fini.set()
+    fil.join()
+    noter(etat="prete", nombre=n, taille=besoin)
+
+
+def preparer(suite):
+    if lire(ETAT).get("etat") != "prete":
+        sys.exit("aucune mise à jour prête")
+    if batterie_faible():
+        noter(raison="batterie")
+        sys.exit("batterie trop faible")
+    poser(f"{BASE}/suite", suite)
+    noter(raison="")
+    if not os.path.islink("/system-update"):
+        os.symlink(BASE, "/system-update")
+
+
+def batterie_faible():
+    secteur, niveau = False, 100
+    for a in glob.glob("/sys/class/power_supply/*"):
+        l = lambda n: open(f"{a}/{n}").read().strip() if os.path.exists(f"{a}/{n}") else ""
+        if l("type") in ("Mains", "USB") and l("online") == "1":
+            secteur = True
+        if l("type") == "Battery" and l("scope") != "Device" and l("capacity").isdigit():
+            niveau = min(niveau, int(l("capacity")))
+    return not secteur and niveau < 30
+
+
+# ---------------------------------------------------------------- appliquer
+def dire(n):
+    print(f"PROGRES {n}", flush=True)
+    lance("plymouth", "system-update", f"--progress={int(n)}", verifie=False)
+
+
+def racine():
+    """La racine btrfs entière, avec @, @home, @avant…"""
+    os.makedirs(HAUT, exist_ok=True)
+    if not os.path.ismount(HAUT):
+        lance("mount", "-o", "subvolid=5", lance("findmnt", "-no", "SOURCE", "/").stdout.split("[")[0].strip(), HAUT)
+
+
+def repartir(quoi="reboot"):
+    # la cible directement : « systemctl reboot » interroge logind, qui n'existe pas encore si tôt, et attend 50 s
+    lance("systemctl", "--no-block", "--job-mode=replace-irreversibly", "start", f"{quoi}.target")
+
+
+def changer_fstab(f, avant, apres):
+    with open(f) as x:
+        t = x.read()
+    poser(f, t.replace(f"subvol={avant} ", f"subvol={apres} "))
+
+
+def entree(essais=None):
+    """Nomme l'entrée principale : sans compteur (sûre), +2 (à confirmer) ou +0-1 (à ne pas choisir)."""
+    but = f"{ENTREES}/bismo{essais or ''}.conf"
+    for f in glob.glob(f"{ENTREES}/bismo.conf") + glob.glob(f"{ENTREES}/bismo+*.conf"):
+        if f != but:
+            os.replace(f, but)
+    os.sync()
+
+
+def vider(d):
+    for f in glob.glob(f"{d}/*"):
+        if os.path.isfile(f):
+            os.unlink(f)
+
+
+def ligne_noyau():
+    f = (glob.glob(f"{ENTREES}/bismo.conf") + glob.glob(f"{ENTREES}/bismo+*.conf"))[0]
+    return re.search(r"^options (.*)$", open(f).read(), re.M)[1]
+
+
+def copier_avant():
+    racine()
+    if os.path.isdir(f"{HAUT}/@avant"):
+        lance("btrfs", "subvolume", "delete", "-R", f"{HAUT}/@avant")
+    lance("btrfs", "subvolume", "snapshot", f"{HAUT}/@", f"{HAUT}/@avant")
+    if os.path.islink(f"{HAUT}/@avant/system-update"):
+        os.unlink(f"{HAUT}/@avant/system-update")
+    vider(f"{HAUT}/@avant{CACHE}")  # sinon la copie garderait tout le téléchargement
+    changer_fstab(f"{HAUT}/@avant/etc/fstab", "@", "@avant")
+    os.makedirs("/boot/avant", exist_ok=True)
+    for f in ("vmlinuz-linux", "initramfs-linux.img"):
+        shutil.copy(f"/boot/{f}", f"/boot/avant/{f}")
+    n = lire(VERSION).get("version", "")
+    poser(f"{ENTREES}/bismo-avant.conf", f"title Bismo {n} (avant la mise à jour)\nsort-key bismo-2\nlinux /avant/vmlinuz-linux\ninitrd /avant/initramfs-linux.img\noptions {ligne_noyau().replace('subvol=@ ', 'subvol=@avant ')}\n")
+    os.sync()
+
+
+def appliquer():
+    suite = open(f"{BASE}/suite").read().strip() if os.path.exists(f"{BASE}/suite") else "redemarrer"
+    if os.path.lexists("/system-update"):
+        os.unlink("/system-update")  # d'abord : jamais de boucle si la suite échoue
+    v = lire(f"{BASE}/version.json")
+    debut = False
+    try:
+        noter(etat="installation")
+        lance("plymouth", "change-mode", "--updates", verifie=False)
+        dire(1)
+        copier_avant()
+        dire(5)
+        entree("+0-1")  # si le courant saute maintenant, le PC choisira la copie
+        debut = True
+        # la base du système, pas celle de la recherche : pacman y remplacerait le lien « local » par un dossier et noterait tout au mauvais endroit
+        os.makedirs("/var/lib/pacman/sync", exist_ok=True)
+        for f in glob.glob(f"{BASE}/db/sync/*"):
+            shutil.copy(f, "/var/lib/pacman/sync/")
+        if os.path.exists("/var/lib/pacman/db.lck"):
+            os.unlink("/var/lib/pacman/db.lck")
+        p = subprocess.Popen(["pacman", "--config", f"{BASE}/pacman.conf", "--noconfirm", "--noprogressbar", "-Su"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "LC_ALL": "C.UTF-8"})
+        n, vus = max(1, lire(ETAT).get("nombre", 1)), 0
+        for l in p.stdout:
+            print(l, end="", flush=True)
+            if re.match(r"(upgrading|installing|reinstalling) ", l):
+                vus += 1
+                dire(5 + min(80, 80 * vus // n))
+            elif "initcpio" in l:
+                dire(88)
+        if p.wait():
+            raise RuntimeError("pacman a échoué")
+        dire(95)
+        pareil = lambda a, b: not lance("cmp", "-s", a, b, verifie=False).returncode
+        if not any(pareil(x, "/boot/vmlinuz-linux") for x in glob.glob("/usr/lib/modules/*/vmlinuz")):
+            raise RuntimeError("le noyau n'est pas arrivé dans /boot")
+        if not pareil("/boot/vmlinuz-linux", "/boot/avant/vmlinuz-linux") and pareil("/boot/initramfs-linux.img", "/boot/avant/initramfs-linux.img"):
+            raise RuntimeError("l'image de démarrage n'a pas été refaite")
+        shutil.copy(f"{BASE}/miroir", MIROIR)
+        shutil.copy(f"{BASE}/depot", DEPOT)
+        # ce que le système croit avoir doit être ce qu'on vient d'installer
+        restes = lance("pacman", "--config", f"{BASE}/pacman.conf", "-Qu", verifie=False).stdout.splitlines()
+        if any(not l.endswith("]") for l in restes):  # « [ignored] » : la personne l'a voulu
+            raise RuntimeError("des paquets n'ont pas été mis à jour")
+        poser(VERSION, json.dumps({"version": v["version"], "date": v["date"]}))
+        lance("bootctl", "--no-variables", "update", verifie=False)
+        noter(etat="essai", avant=True)
+        entree("+2")
+        dire(100)
+    except Exception as x:
+        print(repr(x), file=sys.stderr, flush=True)
+        if not debut:  # rien n'a encore changé
+            noter(etat="annulee", refusee=v.get("version"))
+        suite = "redemarrer"
+    os.sync()
+    repartir("poweroff" if suite == "eteindre" else "reboot")
+
+
+# ---------------------------------------------------------------- après
+def confirmer():
+    """Lancé à chaque démarrage. Ne décide que pour un système à l'essai : l'écran de connexion ou une session doit tenir dix secondes."""
+    if not glob.glob(f"{ENTREES}/bismo+*.conf"):
+        return
+    fin, tenu = time.time() + 90, 0
+    while time.time() < fin and tenu < 10:
+        sddm = lance("systemctl", "is-active", "sddm", verifie=False).stdout.strip()
+        if sddm == "failed":
+            break  # il a déjà essayé plusieurs fois
+        vivant = sddm == "active" and not lance("pgrep", "-f", "sddm-greeter|plasmashell", verifie=False).returncode
+        tenu = tenu + 1 if vivant else 0
+        time.sleep(1)
+    if tenu < 10:
+        print("l'écran de connexion ne vient pas : on redémarre", file=sys.stderr)
+        repartir()
+        sys.exit(1)
+    noter(etat="a-jour", installee=lire(VERSION).get("version"), refusee="", voulu=False, verifie=int(time.time()))
+    menage()
+
+
+def menage():
+    lance("rm", "-rf", f"{BASE}/db/sync")
+    vider(CACHE)
+
+
+def retour():
+    lance("plymouth", "display-message", "--text=Je remets tout comme avant. Tes fichiers ne bougent pas.", verifie=False)
+    racine()
+    rate = lire(f"{HAUT}/@/{VERSION}").get("version")
+    etat = lire(f"{HAUT}/@/{ETAT}")
+    vise = etat.get("version") or rate
+    if os.path.isdir(f"{HAUT}/@rate"):
+        lance("btrfs", "subvolume", "delete", "-R", f"{HAUT}/@rate")
+    os.rename(f"{HAUT}/@", f"{HAUT}/@rate")  # gardé pour comprendre, remplacé au prochain échec
+    vider(f"{HAUT}/@rate{CACHE}")
+    lance("btrfs", "subvolume", "snapshot", f"{HAUT}/@avant", f"{HAUT}/@")
+    changer_fstab(f"{HAUT}/@/etc/fstab", "@avant", "@")
+    e = {**etat, "etat": "annulee", "refusee": vise, "avant": False, "voulu": bool(etat.get("voulu")), "quand": int(time.time())}
+    poser(f"{HAUT}/@/{ETAT}", json.dumps(e, ensure_ascii=False))
+    for f in ("vmlinuz-linux", "initramfs-linux.img"):
+        shutil.copy(f"/boot/avant/{f}", f"/boot/{f}.tmp")
+        os.replace(f"/boot/{f}.tmp", f"/boot/{f}")
+    entree()
+    os.unlink(f"{ENTREES}/bismo-avant.conf")
+    os.sync()
+    repartir()
+
+
+def revenir():
+    if not os.path.exists(f"{ENTREES}/bismo-avant.conf"):
+        sys.exit("aucune copie à remettre")
+    noter(voulu=True)
+    lance("bootctl", "set-oneshot", "bismo-avant.conf")
+
+
+# ---------------------------------------------------------------- l'avis, dans la session
+def avis():
+    e, f = lire(ETAT), os.path.expanduser("~/.local/state/bismo-maj-vu")
+    fr = not os.environ.get("LANG", "fr").startswith("en")
+    v = e.get("version", "")
+    cle = f"{e.get('etat')} {v if e.get('etat') != 'a-jour' else e.get('installee', '')}"
+    try:
+        if open(f).read() == cle:
+            return
+    except OSError:
+        pass
+    t = {"prete": ("Une mise à jour est prête", "Elle s’installera quand tu redémarres. Compte deux minutes.") if fr else ("An update is ready", "It installs when you restart. It takes about two minutes."),
+         "annulee": ("Je suis revenu en arrière", "La mise à jour ne marchait pas sur ce PC. Tes fichiers n’ont pas bougé.") if fr else ("I went back", "The update didn’t work on this PC. Your files are untouched."),
+         "a-jour": ("Bismo est à jour", f"Te voilà sur la version {e.get('installee')}.") if fr else ("Bismo is up to date", f"You’re now on version {e.get('installee')}.")}.get(e.get("etat"))
+    if e.get("etat") == "annulee" and e.get("voulu"):
+        t = ("Version précédente remise", "Tes fichiers n’ont pas bougé.") if fr else ("Previous version restored", "Your files are untouched.")
+    if e.get("etat") == "a-jour" and not e.get("installee") or not t:
+        return
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, "w") as x:
+        x.write(cle)
+    r = lance("notify-send", "-a", "Bismo", "-i", "bismo-maj", "--action=voir=" + ("Voir" if fr else "See"), *t, verifie=False)
+    if r.stdout.strip() == "voir":
+        subprocess.Popen(["bismo-mises-a-jour"], start_new_session=True)
+
+
+def main():
+    quoi, reste = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if quoi == "avis":
+        return avis()
+    if quoi not in ("chercher", "preparer", "appliquer", "confirmer", "retour", "revenir"):
+        sys.exit(__doc__)
+    if os.geteuid():
+        sys.exit("à lancer en administrateur")
+    os.makedirs(BASE, exist_ok=True)
+    verrou = open("/run/bismo-maj.lock", "w")
+    try:
+        fcntl.flock(verrou, fcntl.LOCK_EX | (fcntl.LOCK_NB if quoi in ("chercher", "preparer", "revenir") else 0))
+    except OSError:
+        sys.exit("déjà en cours")
+    if quoi == "chercher":
+        chercher("manuel" in reste)
+    elif quoi == "preparer":
+        if reste not in (["redemarrer"], ["eteindre"]):
+            sys.exit(__doc__)
+        preparer(reste[0])
+    else:
+        globals()[quoi]()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,90 @@
+# Démarrage de Bismo : Kubi endormi gagne quatre couches. L'écran de session (kubi/Splash.qml) reprend au même endroit, à la même taille, avec les trois dernières.
+Window.SetBackgroundTopColor(0.114, 0.094, 0.212);     # 1d1836
+Window.SetBackgroundBottomColor(0.078, 0.063, 0.149);  # 141026
+W = Window.GetWidth(); H = Window.GetHeight();
+if (W < H) cote = W * 0.55; else cote = H * 0.55;
+mode = Plymouth.GetMode();
+arret = 0; if (mode == "shutdown" || mode == "reboot") arret = 1;
+
+ETAPES = 9;
+fun creer(i) {
+  image = Image("couche" + i + ".png");
+  # i = 0 serait la plus grande couche ; chaque image fait 1,1 fois la couche, pour laisser de la place au contour
+  taille = cote * (1 - i * 0.115) * 1.1;
+  for (k = 0; k < ETAPES; k++) {
+    x = k / (ETAPES - 1);
+    y = 1 - (1 - x) * (1 - x) * (1 - x);
+    t = Math.Int(taille * (0.55 + 0.45 * y));
+    global.couche[i].pas[k] = image.Scale(t, t);
+  }
+  global.couche[i].dessin = Sprite();
+  global.couche[i].dessin.SetZ(i);
+  global.couche[i].etat = 0;
+  global.couche[i].but = 0;
+}
+fun montrer(i) {
+  k = Math.Int(couche[i].etat);
+  im = couche[i].pas[k];
+  couche[i].dessin.SetImage(im);
+  couche[i].dessin.SetX(Math.Int((W - im.GetWidth()) / 2));
+  couche[i].dessin.SetY(Math.Int((H - im.GetHeight()) / 2));
+  couche[i].dessin.SetOpacity(couche[i].etat / (ETAPES - 1));
+}
+# couche6 : le visage, au centre ; couche3 : la plus grande de l'amorçage
+for (i = 3; i < 7; i++) creer(i);
+fun viser(n) { for (i = 3; i < 7; i++) { if (7 - i <= n) global.couche[i].but = ETAPES - 1; else global.couche[i].but = 0; } }
+if (arret) { for (i = 3; i < 7; i++) { couche[i].etat = ETAPES - 1; montrer(i); } }
+nombre = 1; viser(nombre);
+if (!arret) { couche[6].etat = ETAPES - 1; montrer(6); }
+
+temps = 0;
+fun image_suivante() {
+  global.temps++;
+  # à l'arrêt, les couches se referment une à une ; au démarrage, elles s'ouvrent
+  if (arret && temps % 12 == 0 && nombre_arret > 1) { global.nombre_arret--; viser(nombre_arret); }
+  for (i = 3; i < 7; i++) {
+    e = couche[i].etat; b = couche[i].but;
+    if (e != b) {
+      if (e < b) e += 0.5; else e -= 0.5;
+      global.couche[i].etat = e;
+      montrer(i);
+    }
+  }
+}
+nombre_arret = 4; if (arret) viser(4);
+Plymouth.SetRefreshFunction(image_suivante);
+
+maj = 0;
+fun progression(duree, p) {
+  if (arret || maj) return;
+  n = 1; if (p > 0.15) n = 2; if (p > 0.4) n = 3; if (p > 0.65) n = 4;
+  # un démarrage rapide n'attend pas l'estimation : une couche au moins toutes les 0,7 s
+  if (duree > 0.5 && n < 2) n = 2; if (duree > 1.2 && n < 3) n = 3; if (duree > 1.9) n = 4;
+  if (n > nombre) { global.nombre = n; viser(n); }
+}
+Plymouth.SetBootProgressFunction(progression);
+
+# ---- textes : mot de passe du disque, messages, mises à jour
+fun ecrire(s, texte, y, c) {
+  im = Image.Text(texte, c, c * 0.98, c, 1, "Bismo Sans 18", "center");
+  s.SetImage(im); s.SetZ(20);
+  s.SetX(Math.Int((W - im.GetWidth()) / 2)); s.SetY(Math.Int(y)); s.SetOpacity(1);
+}
+message = Sprite(); question = Sprite(); points = Sprite();
+bas = H / 2 + cote * 0.42;
+fun afficher_message(t) { if (t == "") message.SetOpacity(0); else ecrire(message, t, H * 0.92, 0.82); }
+fun cacher_message(t) { message.SetOpacity(0); }
+Plymouth.SetMessageFunction(afficher_message); Plymouth.SetHideMessageFunction(cacher_message);
+fun mot_de_passe(q, n) {
+  ecrire(question, "Mot de passe du disque", bas, 0.95);
+  t = ""; for (i = 0; i < n && i < 24; i++) t += "●";
+  if (n == 0) points.SetOpacity(0); else ecrire(points, t, bas + H * 0.045, 0.95);
+}
+Plymouth.SetDisplayPasswordFunction(mot_de_passe);
+fun demander(q, r) { ecrire(question, q, bas, 0.95); if (r == "") points.SetOpacity(0); else ecrire(points, r, bas + H * 0.045, 0.95); }
+Plymouth.SetDisplayQuestionFunction(demander);
+fun normal() { question.SetOpacity(0); points.SetOpacity(0); }
+Plymouth.SetDisplayNormalFunction(normal);
+# Kubi grandit avec la mise à jour
+fun mise_a_jour(p) { global.maj = 1; n = 1; if (p >= 25) n = 2; if (p >= 50) n = 3; if (p >= 88) n = 4; if (n != nombre) { global.nombre = n; viser(n); } ecrire(question, "Mise à jour : " + p + " %. Laisse le PC allumé.", bas, 0.95); }
+Plymouth.SetSystemUpdateFunction(mise_a_jour);

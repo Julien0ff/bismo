@@ -1,0 +1,2 @@
+#!/bin/sh
+exec bismo-accueil --nom bismo-telephone --qml /usr/share/bismo/telephone "$@"

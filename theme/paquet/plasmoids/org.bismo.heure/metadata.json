@@ -1,0 +1,17 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.bismo.heure",
+    "Name": "Heure",
+    "Description": "L’heure et le calendrier du mois",
+    "Icon": "preferences-system-time",
+    "Category": "Multimedia",
+    "License": "GPL-3.0-or-later",
+    "Authors": [
+      {
+        "Name": "Bismo"
+      }
+    ]
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
