@@ -1,0 +1,3 @@
+#!/bin/bash
+# planche.sh sortie instants…
+cd "$(dirname "$0")"; o=$1; shift; node page.js; rm -rf ./pl; timeout 100 node rend.js pl 0 0 0 "$@"; magick montage -label '%t' pl/*.jpg -geometry 620x349+4+4 -tile 4x -pointsize 18 $o

@@ -1,0 +1,7 @@
+# musique sous droits et fichiers fabriqués
+*.wav
+sortie/
+im/
+pl/
+film.html
+chrome*/
