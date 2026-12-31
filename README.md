@@ -1,4 +1,4 @@
-<h1 align="center">Bismo</h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="marque/logo/bismo-nom-sombre.svg"><img src="marque/logo/bismo-nom-clair.svg" alt="Bismo" height="90"></picture></h1>
 <p align="center">Un PC simple, coloré et à toi. Basé sur Arch Linux et KDE Plasma.</p>
 <p align="center"><a href="https://bismo.thefoxy.me">Site</a> · <a href="../../releases/latest">Télécharger</a> · <a href="docs/installer.md">Installer</a> · <a href="CONTRIBUTING.md">Contribuer</a> · <a href="README.en.md">English</a></p>
 
