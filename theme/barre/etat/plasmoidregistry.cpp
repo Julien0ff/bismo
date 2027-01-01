@@ -117,6 +117,11 @@ void PlasmoidRegistry::registerPlugin(const KPluginMetaData &pluginMetaData)
 
     const QString &pluginId = pluginMetaData.pluginId();
 
+    // Bismo a ses propres notifications : avec celles de Plasma en plus, chaque carte sortirait deux fois
+    if (pluginId == QLatin1String("org.kde.plasma.notifications")) {
+        return;
+    }
+
     m_systrayApplets[pluginId] = pluginMetaData;
     m_dbusObserver->registerPlugin(pluginMetaData);
 

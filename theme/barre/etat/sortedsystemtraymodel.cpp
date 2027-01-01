@@ -52,11 +52,11 @@ bool SortedSystemTrayModel::lessThanSystemTray(const QModelIndex &left, const QM
 {
     QVariant itemIdLeft = left.data(static_cast<int>(BaseModel::BaseRole::ItemId));
     QVariant itemIdRight = right.data(static_cast<int>(BaseModel::BaseRole::ItemId));
-    if (itemIdRight.toString() == QLatin1String("org.kde.plasma.notifications")) {
-        // return false when at least right is "org.kde.plasma.notifications"
+    if (itemIdRight.toString() == QLatin1String("org.bismo.notifs")) {
+        // return false when at least right is "org.bismo.notifs"
         return false;
-    } else if (itemIdLeft.toString() == QLatin1String("org.kde.plasma.notifications")) {
-        // return true when only left is "org.kde.plasma.notifications"
+    } else if (itemIdLeft.toString() == QLatin1String("org.bismo.notifs")) {
+        // return true when only left is "org.bismo.notifs"
         return true;
     }
 

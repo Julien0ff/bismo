@@ -192,7 +192,7 @@ KCMUtils.ScrollViewKCM {
         Kirigami.InlineMessage {
             id: disablingNotificationsMessage
 
-            visible: iconsPage.changedVisibility.get("org.kde.plasma.notifications") === "disabled"
+            visible: iconsPage.changedVisibility.get("org.bismo.notifs") === "disabled"
             Layout.fillWidth: true
             type: Kirigami.MessageType.Warning
             text: xi18nc("@info:usagetip", "Disabling the Notifications widget is not recommended, as notifications sent by apps will no longer be shown.<nl/><nl/>Only do this if you’ve manually added a standalone Notifications widget somewhere else, or are intentionally using a 3rd-party notification manager to handle notifications.")
