@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Storage
+Name[fr]=Stockage
+Comment=Free up space and check your files
+Comment[fr]=Faire de la place et vérifier tes fichiers
+Keywords=storage;disk;space;clean;trash;duplicates;uninstall;virus;antivirus;
+Keywords[fr]=stockage;disque;place;nettoyer;ménage;corbeille;doubles;désinstaller;virus;antivirus;
+Exec=bismo-stockage
+Icon=bismo-stockage
+Categories=System;Utility;
+StartupWMClass=bismo-stockage
