@@ -25,6 +25,34 @@ constexpr qreal CoinPanneau = 24;
 // caractère invisible mis au bout du titre : la décoration (theme/fenetres) y reconnaît une fenêtre qui dessine sa propre barre
 const QChar Marque(0x2060);
 
+// Les signes de la capsule : traits épais aux bouts ronds, et un carré plein posé devant son ombre pâle.
+// Le même dessin est dans theme/fenetres/fenetres.cpp : les changer ensemble.
+enum class Signe { Reduire, Agrandir, Retablir, Fermer };
+static void dessinerSigne(QPainter *p, Signe s, const QColor &encre)
+{
+    p->setBrush(Qt::NoBrush);
+    p->setPen(QPen(encre, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (s == Signe::Reduire) {
+        p->drawLine(QPointF(-5.5, 0), QPointF(5.5, 0));
+    } else if (s == Signe::Fermer) {
+        p->drawLine(QPointF(-5, -5), QPointF(5, 5));
+        p->drawLine(QPointF(5, -5), QPointF(-5, 5));
+    } else {
+        // le carré plein est en haut à droite ; une fois la fenêtre agrandie, il redescend
+        const qreal d = s == Signe::Agrandir ? 1 : -1;
+        const QRectF devant(-5.5 + 2.5 * d, -5.5 - 2.5 * d, 11, 11), derriere(-5.5 - 2.5 * d, -5.5 + 2.5 * d, 11, 11);
+        QPainterPath ombre, trou, carre;
+        ombre.addRoundedRect(derriere, 3, 3);
+        trou.addRoundedRect(devant.adjusted(-1.8, -1.8, 1.8, 1.8), 4.6, 4.6);
+        carre.addRoundedRect(devant, 3, 3);
+        QColor pale = encre;
+        pale.setAlphaF(encre.alphaF() * .32);
+        p->setPen(Qt::NoPen);
+        p->fillPath(ombre.subtracted(trou), pale);
+        p->fillPath(carre, encre);
+    }
+}
+
 class BoutonFenetre : public QAbstractButton
 {
 public:
@@ -71,26 +99,10 @@ protected:
             fond = QColor(0xd4, 0x1f, 0x56).darker(118);
         p.setPen(Qt::NoPen);
         p.setBrush(fond);
-        const QRectF rond(-Bouton / 2. + 3, -Capsule / 2. + 3, Bouton - 6, Capsule - 6);
+        const QRectF rond(-Capsule / 2. + 3, -Capsule / 2. + 3, Capsule - 6, Capsule - 6);
         p.drawRoundedRect(rond, rond.height() / 2, rond.height() / 2);
-        p.setPen(QPen(m_role == Fermer && (m_survol > .5 || isDown()) ? QColor(Qt::white) : encre, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.setBrush(Qt::NoBrush);
-        if (m_role == Reduire) {
-            p.drawLine(QPointF(-5, 0), QPointF(5, 0));
-        } else if (m_role == Fermer) {
-            p.drawLine(QPointF(-4.5, -4.5), QPointF(4.5, 4.5));
-            p.drawLine(QPointF(4.5, -4.5), QPointF(-4.5, 4.5));
-        } else if (window()->isMaximized()) {
-            p.drawRoundedRect(QRectF(-5.5, -2.5, 8, 8), 2.5, 2.5);
-            QPainterPath a;
-            a.moveTo(-1.5, -5.5);
-            a.lineTo(3, -5.5);
-            a.quadTo(5.5, -5.5, 5.5, -3);
-            a.lineTo(5.5, 1.5);
-            p.drawPath(a);
-        } else {
-            p.drawRoundedRect(QRectF(-5, -5, 10, 10), 3.2, 3.2);
-        }
+        const QColor trait = m_role == Fermer && (m_survol > .5 || isDown()) ? QColor(Qt::white) : encre;
+        dessinerSigne(&p, m_role == Reduire ? Signe::Reduire : m_role == Fermer ? Signe::Fermer : window()->isMaximized() ? Signe::Retablir : Signe::Agrandir, trait);
     }
 
 private:

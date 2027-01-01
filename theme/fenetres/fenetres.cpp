@@ -66,6 +66,34 @@ void flouter(QImage &img, int r)
 }
 }
 
+// Les signes de la capsule : traits épais aux bouts ronds, et un carré plein posé devant son ombre pâle.
+// Le même dessin est dans theme/style/kstyle/bismoentete.cpp : les changer ensemble.
+enum class Signe { Reduire, Agrandir, Retablir, Fermer };
+static void dessinerSigne(QPainter *p, Signe s, const QColor &encre)
+{
+    p->setBrush(Qt::NoBrush);
+    p->setPen(QPen(encre, 2.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (s == Signe::Reduire) {
+        p->drawLine(QPointF(-5.5, 0), QPointF(5.5, 0));
+    } else if (s == Signe::Fermer) {
+        p->drawLine(QPointF(-5, -5), QPointF(5, 5));
+        p->drawLine(QPointF(5, -5), QPointF(-5, 5));
+    } else {
+        // le carré plein est en haut à droite ; une fois la fenêtre agrandie, il redescend
+        const qreal d = s == Signe::Agrandir ? 1 : -1;
+        const QRectF devant(-5.5 + 2.5 * d, -5.5 - 2.5 * d, 11, 11), derriere(-5.5 - 2.5 * d, -5.5 + 2.5 * d, 11, 11);
+        QPainterPath ombre, trou, carre;
+        ombre.addRoundedRect(derriere, 3, 3);
+        trou.addRoundedRect(devant.adjusted(-1.8, -1.8, 1.8, 1.8), 4.6, 4.6);
+        carre.addRoundedRect(devant, 3, 3);
+        QColor pale = encre;
+        pale.setAlphaF(encre.alphaF() * .32);
+        p->setPen(Qt::NoPen);
+        p->fillPath(ombre.subtracted(trou), pale);
+        p->fillPath(carre, encre);
+    }
+}
+
 class BismoBouton : public DecorationButton
 {
     Q_OBJECT
@@ -126,7 +154,7 @@ public:
         p->setRenderHint(QPainter::Antialiasing);
         const QPointF c(geometry().left() + Bouton / 2, geometry().center().y()); // le dernier bouton est plus large que son dessin
         p->translate(c);
-        const QRectF rond(-Bouton / 2 + 3, -Capsule / 2 + 3, Bouton - 6, Capsule - 6);
+        const QRectF rond(-Capsule / 2 + 3, -Capsule / 2 + 3, Capsule - 6, Capsule - 6);
         p->setPen(Qt::NoPen);
         QColor fond = fermer ? QColor(0xd4, 0x1f, 0x56) : encre;
         const qreal force = fermer ? m_survol : 0.12 * m_survol;
@@ -147,24 +175,13 @@ public:
         p->setBrush(Qt::NoBrush);
         switch (type()) {
         case DecorationButtonType::Minimize:
-            p->drawLine(QPointF(-5, 0), QPointF(5, 0));
+            dessinerSigne(p, Signe::Reduire, trait);
             break;
         case DecorationButtonType::Maximize:
-            if (isChecked()) { // rétablir : deux carrés ronds
-                p->drawRoundedRect(QRectF(-5.5, -2.5, 8, 8), 2.5, 2.5);
-                QPainterPath a;
-                a.moveTo(-1.5, -5.5);
-                a.lineTo(3, -5.5);
-                a.quadTo(5.5, -5.5, 5.5, -3);
-                a.lineTo(5.5, 1.5);
-                p->drawPath(a);
-            } else {
-                p->drawRoundedRect(QRectF(-5, -5, 10, 10), 3.2, 3.2);
-            }
+            dessinerSigne(p, isChecked() ? Signe::Retablir : Signe::Agrandir, trait);
             break;
         case DecorationButtonType::Close:
-            p->drawLine(QPointF(-4.5, -4.5), QPointF(4.5, 4.5));
-            p->drawLine(QPointF(4.5, -4.5), QPointF(-4.5, 4.5));
+            dessinerSigne(p, Signe::Fermer, trait);
             break;
         case DecorationButtonType::Menu:
             w->icon().paint(p, QRect(-11, -11, 22, 22));
