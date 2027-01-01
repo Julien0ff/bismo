@@ -15,14 +15,16 @@ Bismo Connect est l’app Android de Bismo, faite par Foxy. Elle relie ton tél�
 
 Voici ce qu’elle peut envoyer à ton PC :
 
-- **Tes photos**, si tu actives la copie. Seulement celles du dossier de l’appareil photo (DCIM), même quand l’app est fermée.
-- **Tes notifications**, si tu l’autorises, même quand l’app est fermée. Cette fonction n’existe que dans la version du Play Store.
+- **Ta galerie**, si tu autorises les photos. Quand tu ouvres « Téléphone » sur le PC, il reçoit la liste de tes photos (nom, taille, date) et des miniatures, même si l’app est fermée. Une photo entière ne part que si tu la choisis, sur le PC ou sur le téléphone. Elle garde ses informations, y compris l’endroit où elle a été prise.
+- **Tes notifications**, si tu l’autorises, même quand l’app est fermée. Cette fonction n’existe que dans la version installée par câble depuis le PC.
 - **Les fichiers et les textes** que tu choisis d’envoyer, et ce que tu fais dans la télécommande.
 - **Le nom et la batterie du téléphone**, pour les afficher sur le PC.
 
 La **caméra** sert seulement à lire le code du PC. L’image n’est ni gardée ni envoyée.
 
-Tout passe directement du téléphone au PC, sur ton réseau, avec un chiffrement dont seuls ces deux appareils ont les clés. Ce qui arrive sur le PC y reste jusqu’à ce que tu l’effaces.
+Tout passe directement du téléphone au PC, sur ton réseau, avec un chiffrement dont seuls ces deux appareils ont les clés. Ce qui arrive sur le PC y reste jusqu’à ce que tu l’effaces. Les miniatures, elles, disparaissent quand tu oublies le téléphone.
+
+L’app ne supprime rien toute seule. Si tu actives « Supprimer du téléphone après l’envoi », elle supprime ce que tu viens d’envoyer, une fois bien arrivé. Pour les photos, Android te demande de confirmer.
 
 Pour tout arrêter, touche Kubi dans l’app, puis « Oublier ce PC », ou désinstalle l’app. Tu peux aussi retirer chaque autorisation dans les réglages d’Android.
 
@@ -31,14 +33,16 @@ Bismo Connect is the Android app for Bismo, made by Foxy. It links your phone to
 
 It can send these to your PC:
 
-- **Your photos**, if you turn copying on. Only those in the camera folder (DCIM), even when the app is closed.
-- **Your notifications**, if you allow it, even when the app is closed. Only the Play Store version can do this.
+- **Your gallery**, if you allow photos. When you open “Phone” on the PC, it receives the list of your photos (name, size, date) and thumbnails, even if the app is closed. A full photo is only sent when you pick it, on the PC or on the phone. It keeps its details, including where it was taken.
+- **Your notifications**, if you allow it, even when the app is closed. Only the version installed by cable from your PC can do this.
 - **Files and text** you choose to send, and what you do in the remote.
 - **Your phone’s name and battery level**, to show them on the PC.
 
 The **camera** is only used to read the PC’s code. The image is neither kept nor sent.
 
-Everything goes straight from your phone to your PC over your own network, encrypted with keys that only these two devices have. What reaches the PC stays there until you delete it.
+Everything goes straight from your phone to your PC over your own network, encrypted with keys that only these two devices have. What reaches the PC stays there until you delete it. Thumbnails are removed when you forget the phone.
+
+The app never deletes anything on its own. If you turn on “Delete from phone after sending”, it deletes what you just sent, once it has safely arrived. For photos, Android asks you to confirm.
 
 To stop everything, tap Kubi in the app, then “Forget this PC”, or uninstall the app. You can also remove each permission in Android’s settings. For questions, use the project page linked below.
 
