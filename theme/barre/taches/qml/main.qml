@@ -11,6 +11,7 @@ import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as P5
 import org.kde.ksvg as KSvg
 import org.kde.plasma.private.mpris as Mpris
 import org.kde.kirigami as Kirigami
@@ -41,6 +42,17 @@ PlasmoidItem {
     readonly property Component pulseAudioComponent: Qt.createComponent("PulseAudio.qml")
 
     property alias taskList: taskList
+
+    // Bismo : une seule entrée, la même partout sur la barre
+    function personnaliser(): void { lanceur.connectSource("bismo-barre"); }
+    P5.DataSource { id: lanceur; engine: "executable"; onNewData: (source, donnees) => disconnectSource(source) }
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: Qt.locale().name.startsWith("en") ? "Customize the Bar…" : "Personnaliser la barre…"
+            icon.name: "configure"
+            onTriggered: tasks.personnaliser()
+        }
+    ]
 
     preferredRepresentation: fullRepresentation
 

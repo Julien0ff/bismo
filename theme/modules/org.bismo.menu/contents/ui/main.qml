@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as P5
 import org.kde.plasma.plasmoid
 import org.kde.plasma.private.kicker as Kicker
 
@@ -12,6 +14,16 @@ PlasmoidItem {
     Plasmoid.icon: "bismo-logo"
     toolTipMainText: "Menu"
     toolTipSubText: ""
+    P5.DataSource { id: lanceur; engine: "executable"; onNewData: (s, d) => disconnectSource(s) }
+
+    // clic droit, comme partout sur la barre
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: Qt.locale().name.startsWith("en") ? "Customize the Bar…" : "Personnaliser la barre…"
+            icon.name: "configure"
+            onTriggered: lanceur.connectSource("bismo-barre")
+        }
+    ]
 
     property alias racine: racine
     property alias recherche: recherche

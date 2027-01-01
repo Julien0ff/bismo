@@ -1,0 +1,2 @@
+#!/bin/sh
+exec bismo-accueil --nom bismo-barre --qml /usr/share/bismo/personnaliser "$@"

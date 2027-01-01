@@ -749,6 +749,12 @@ PlasmaExtras.Menu {
     PlasmaExtras.MenuItem { separator: true }
 
     PlasmaExtras.MenuItem {
+        text: Qt.locale().name.startsWith("en") ? "Customize the Bar…" : "Personnaliser la barre…"
+        icon: "configure"
+        onClicked: tasks.personnaliser()
+    }
+
+    PlasmaExtras.MenuItem {
         property PlasmaCore.Action configureAction: null
 
         enabled: configureAction && configureAction.enabled

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Customize the bar
+Name[fr]=Personnaliser la barre
+Comment=Its shape, and when it hides
+Comment[fr]=Sa forme, et quand elle se cache
+Keywords=bar;taskbar;panel;dock;pill;hide;width;
+Keywords[fr]=barre;tâches;gélule;largeur;cacher;masquer;dock;panneau;
+Exec=bismo-barre
+Icon=preferences-system
+Categories=Settings;
+StartupWMClass=bismo-barre

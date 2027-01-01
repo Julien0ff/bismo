@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import org.kde.kcmutils as KCMUtils
 import org.kde.notificationmanager as Notifs
 import org.kde.plasma.networkmanagement as PlasmaNM
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5
 import org.kde.plasma.plasmoid
 import org.kde.plasma.private.battery
@@ -15,6 +16,15 @@ PlasmoidItem {
     switchWidth: 0; switchHeight: 0
     preferredRepresentation: compactRepresentation
     toolTipMainText: "Contrôle"
+
+    // clic droit, comme partout sur la barre
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: Qt.locale().name.startsWith("en") ? "Customize the Bar…" : "Personnaliser la barre…"
+            icon.name: "configure"
+            onTriggered: commande.connectSource("bismo-barre")
+        }
+    ]
     toolTipSubText: [wifiPresent ? (wifiAllume ? "Wi-Fi : " + (wifiNom || "pas connecté") : "Wi-Fi coupé") : enLigne ? "Connecté par câble" : "Pas de réseau", sortie ? (sortie.muted ? "Son coupé" : "Son : " + Math.round(sortie.volume / PulseAudio.NormalVolume * 100) + " %") : "Pas de son", batteriePresente ? "Batterie : " + batterie + " %" : ""].filter(Boolean).join("\n")
 
     // ---- réseau
