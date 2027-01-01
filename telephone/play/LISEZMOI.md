@@ -27,7 +27,7 @@ Catégorie : Outils. Site : `https://bismo.thefoxy.me`. L’e-mail de contact es
 ### Accès à l’app
 Une partie demande un PC. Coller :
 
-> No account or password is needed. The app connects to a PC running Bismo, a free Linux system (https://bismo.thefoxy.me), on the same local network. To pair: open the Phone app on the PC, tap "Scan the code" in Bismo Connect, and scan the QR code. Without such a PC, only the pairing screen is available. This video shows pairing, photo copying and notifications on the PC: [VIDEO LINK]
+> No account or password is needed. The app connects to a PC running Bismo, a free Linux system (https://bismo.thefoxy.me), on the same local network. To pair: open the Phone app on the PC, tap "Scan the code" in Bismo Connect, and scan the QR code. Without such a PC, only the pairing screen is available. This video shows pairing, browsing the gallery from the PC, downloading photos and notifications on the PC: [VIDEO LINK]
 
 ### Sécurité des données
 - Collecte ou partage de données : **Non**.
@@ -35,12 +35,12 @@ Une partie demande un PC. Coller :
 Pourquoi : Google ne compte pas comme « collectées » les données chiffrées de bout en bout que seuls l’envoyeur et le destinataire peuvent lire. Ici, les deux bouts sont le téléphone et le PC de la même personne, et il n’y a pas de serveur. C’est notre lecture de [la règle](https://support.google.com/googleplay/android-developer/answer/10787469). Si Google n’est pas d’accord, déclarer photos, messages, fichiers et autres contenus : collectés, facultatifs, pour le fonctionnement de l’app, chiffrés en transit, non partagés.
 
 ### Accès aux photos (READ_MEDIA_IMAGES)
-> Core feature: Bismo Connect keeps the user's camera photos copied to their own PC. When the user turns on "Copy my photos to my PC", the app copies existing camera photos and every new one, including while the app is closed. The photo picker cannot do this: it needs the user to select each photo by hand every time and gives no access to photos taken later. Photos go directly to the user's own paired PC over the local network, encrypted, and never to a server. The feature is off by default. Users who prefer not to grant access can use the photo picker through "Pick photos to send".
+> Core feature: Bismo Connect lets the user browse their phone's photo gallery on their own PC and download the photos they choose there. When the user opens the Phone app on the PC, the phone sends the list of photos and their thumbnails, including while the app is closed on the phone. A full photo is sent only when the user selects it. The photo picker cannot do this: it opens on the phone, needs the user to pick every photo by hand there, and cannot show the gallery on another device. Everything goes directly to the user's own paired PC over the local network, encrypted, and never to a server. Access is off until the user allows it. Users who prefer not to grant it can use the photo picker through "Just pick a few photos to send". ACCESS_MEDIA_LOCATION is used only so that the photos the user sends keep their original details.
 
 ### Service au premier plan (connectedDevice)
 Cas : transfert continu de données vers un appareil externe.
 
-> The service keeps the encrypted local connection to the user's own paired PC. It carries photo copies, files, notifications, replies and the shared clipboard. It starts after the user scans the QR code on their PC, starts again when the phone restarts, and shows an ongoing notification. If it is interrupted or deferred, the PC loses the phone: transfers stop midway, messages no longer arrive and replies are not sent. The user stops it with "Forget this PC". Video: [VIDEO LINK]
+> The service keeps the encrypted local connection to the user's own paired PC. It carries the gallery, the photos the user picks, files, notifications, replies and the shared clipboard. It starts after the user scans the QR code on their PC, starts again when the phone restarts, and shows an ongoing notification. If it is interrupted or deferred, the PC loses the phone: transfers stop midway, messages no longer arrive and replies are not sent. The user stops it with "Forget this PC". Video: [VIDEO LINK]
 
 ### Lecture des notifications
 Je n’ai pas trouvé de formulaire pour elle. Si un relecteur pose la question :
@@ -51,4 +51,4 @@ Je n’ai pas trouvé de formulaire pour elle. Si un relecteur pose la question 
 Un compte personnel récent doit réunir 12 testeurs inscrits pendant 14 jours d’affilée, puis demander l’accès à la production.
 
 ## Si Google refuse l’accès aux photos
-La copie automatique est le point le plus fragile : les règles ne citent ni n’excluent ce cas. En cas de refus, la version du Play Store garde « Choisir des photos à envoyer » et perd la copie automatique.
+Voir toute la galerie depuis le PC est le point le plus fragile : les règles ne citent ni n’excluent ce cas. En cas de refus, la version du Play Store garde « Choisir seulement quelques photos à envoyer » et perd la galerie sur le PC.

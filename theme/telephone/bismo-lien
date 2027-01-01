@@ -1,16 +1,20 @@
 #!/usr/bin/python3
 """La liaison avec le téléphone, côté PC.
-  bismo-lien service            tourne avec la session : code à scanner, photos, état pour la fenêtre
+  bismo-lien service            tourne avec la session : code à scanner, galerie, fichiers, état pour la fenêtre
   bismo-lien suivre             écrit l'état à chaque changement (une ligne de JSON)
   bismo-lien code               fabrique un code à scanner, valable dix minutes et une seule fois
-  bismo-lien sonner|oublier|choisir ID · envoyer ID FICHIER… · fermer ID NOTIF · repondre ID NOTIF (texte sur l'entrée)
-KDE Connect fait le transport ; ici, on ajoute la liaison par QR code et la copie des photos."""
+  bismo-lien sonner|oublier|choisir ID · envoyer ID [--retirer] FICHIER… · fermer ID NOTIF · repondre ID NOTIF (texte sur l'entrée)
+  bismo-lien galerie ID         écrit la liste des photos du téléphone et lui en demande une neuve
+  bismo-lien vignettes|photos ID NUMÉRO…   demande des vignettes, ou les photos entières
+KDE Connect fait le transport ; ici, on ajoute la liaison par QR code, la galerie et l'envoi qui retire l'original (partage.py)."""
 import base64, configparser, hashlib, hmac, json, os, pwd, re, secrets, shutil, ssl, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
+sys.path.insert(0, "/usr/lib/bismo"); sys.dont_write_bytecode = True
+import partage
 
 PORT, NOM, CHEMIN = 1714, "me.thefoxy.Bismo.Lien", "/lien"
 KDE, KDEP = "org.kde.kdeconnect", "/modules/kdeconnect"
@@ -37,7 +41,7 @@ class Etat:
         try: tels = [t for t in map(self.un, appeler(KDEP, KDE + ".daemon", "devices", GLib.Variant("(bb)", (False, True)))) if t]
         except GLib.Error as e: print("kdeconnect :", e.message, file=sys.stderr); tels = []
         tels.sort(key=lambda t: (not t["la"], t["nom"]))
-        s = json.dumps({"telephones": tels, "photos": photos_recentes(), "dossier": str(dossier_photos())}, ensure_ascii=False)
+        s = json.dumps({"telephones": tels, "dossier": str(dossier_photos())}, ensure_ascii=False)
         if s != self.dernier:
             self.dernier = s; bus.emit_signal(None, CHEMIN, NOM, "Change", GLib.Variant("(s)", (s,)))
         return False
@@ -66,30 +70,22 @@ def dossier_photos():
     base = Path(r) if r and Path(r) != Path.home() else Path.home() / "Pictures"
     return base / ("Téléphone" if (os.environ.get("LANG", "fr")).startswith("fr") else "Phone")
 IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif", ".avif", ".dng"}
-def photos_recentes(n=8):
-    l = []
-    try: mois = sorted((d for d in dossier_photos().iterdir() if d.is_dir()), reverse=True)
-    except OSError: return []
-    for d in mois:
-        l += sorted((f for f in d.iterdir() if f.suffix.lower() in IMAGES - {".dng"} and not f.name.startswith(".")), key=lambda f: -f.stat().st_mtime)
-        if len(l) >= n: break
-    return [str(f) for f in l[:n]]
+def dossier_recus():
+    r = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True).stdout.strip() if shutil.which("xdg-user-dir") else ""
+    return Path(r) if r and Path(r) != Path.home() else Path.home() / "Downloads"
 
-class Registre:
-    """Les photos déjà reçues : une photo supprimée du PC exprès ne revient pas."""
-    def __init__(self): self.verrou, self.vus = threading.Lock(), {}
-    def fichier(self, i): return DONNEES / f"photos-{i}.txt"
-    def lire(self, i):
-        if i not in self.vus:
-            try: self.vus[i] = set(self.fichier(i).read_text().split("\n"))
-            except OSError: self.vus[i] = set()
-        return self.vus[i]
-    def cle(self, nom, taille, date): return hashlib.sha256(f"{nom}|{int(taille)}|{int(date)}".encode()).hexdigest()[:32]
-    def ajouter(self, i, cle):
-        with self.verrou:
-            self.lire(i).add(cle); DONNEES.mkdir(parents=True, exist_ok=True)
-            with open(self.fichier(i), "a") as f: f.write(cle + "\n")
-registre = Registre()
+def corbeille(f): Gio.File.new_for_path(str(f)).trash(None)
+ordres, envois = partage.Ordres(), partage.Envois(corbeille)
+galerie = partage.Galerie(Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "bismo-lien")
+def annoncer(**k): bus.emit_signal(None, CHEMIN, NOM, "Arrive", GLib.Variant("(s)", (json.dumps(k, ensure_ascii=False),)))
+def demander(i, ordre):
+    """Pose un ordre et réveille le téléphone : une adresse que seule notre app comprend, et seulement venant de son PC."""
+    ordres.ajouter(i, ordre); appeler(appareil(i) + "/share", KDE + ".device.share", "shareUrls", GLib.Variant("(as)", (["bismo://ordres"],)))
+def en_photos(i): return [p | {"vignette": str(v) if (v := galerie.vignette(i, p)).exists() else ""} for p in galerie.lire(i)]
+def envoyer_et_retirer(i, chemins):
+    for c in chemins:
+        try: demander(i, envois.preparer(i, c))
+        except (ValueError, OSError, GLib.Error) as e: print("envoi :", e, file=sys.stderr); annoncer(tel=i, rate=Path(c).name)
 
 # ---------------------------------------------------------------- appareils de confiance
 def reliees():
@@ -184,8 +180,19 @@ class Porte(BaseHTTPRequestHandler):
         n = self.headers.get("Content-Length", "")
         return int(n) if n.isdigit() and int(n) <= maxi else None
     def do_GET(self):
-        if not self.qui(): return self.rendre(403)
-        self.rendre(200, {"la": True}) if self.path == "/etat" else self.rendre(404)
+        qui = self.qui()
+        if not qui: return self.rendre(403)
+        if self.path == "/etat": return self.rendre(200, {"la": True})
+        f = envois.chemin(qui, self.path[9:]) if self.path.startswith("/fichier/") else None
+        if not f: return self.rendre(404)
+        try: x = open(f, "rb")
+        except OSError: return self.rendre(404)
+        with x:
+            n = os.fstat(x.fileno()).st_size; self.send_response(200); self.send_header("Content-Length", str(n)); self.end_headers()
+            try:
+                while n and (b := x.read(min(n, 1 << 18))): self.wfile.write(b); n -= len(b) # jamais plus que promis, même si le fichier grossit
+            except (OSError, ssl.SSLError): pass
+            if n: self.close_connection = True
     def do_POST(self):
         n = self.taille(4 << 20)
         if n is None: return self.rendre(413)
@@ -199,35 +206,41 @@ class Porte(BaseHTTPRequestHandler):
                 ok = isinstance(i, str) and ID.fullmatch(i) and isinstance(e, str) and re.fullmatch("[0-9a-f]{64}", e) and isinstance(p, str) and p.isascii() and invitations.accepter(i, e, p)
                 return self.rendre(200, {}) if ok else self.rendre(403)
             if self.path == "/photos/liste":
-                vus = registre.lire(qui); return self.rendre(200, [k for k, p in enumerate(d) if registre.cle(p["nom"], p["taille"], p["date"]) not in vus])
-        except (ValueError, KeyError, TypeError): return self.rendre(400)
+                return self.rendre(200, []) # Bismo Connect 2027.1 copiait tout : on ne lui demande plus rien
+            if self.path == "/ordres": return self.rendre(200, ordres.prendre(qui))
+            if self.path == "/galerie/liste":
+                if d.get("refus"): annoncer(tel=qui, refus=True)
+                elif galerie.recevoir(qui, d): annoncer(tel=qui, galerie=True)
+                return self.rendre(200, {})
+            if m := re.fullmatch("/fichier/([0-9a-f]{32})/recu", self.path):
+                f = envois.chemin(qui, m[1]); ok = envois.recu(qui, m[1], d["sha"])
+                if f: annoncer(tel=qui, arrive=f.name, retire=ok)
+                return self.rendre(200, {"retire": ok})
+        except (ValueError, KeyError, TypeError, AttributeError): return self.rendre(400)
+        except (OSError, GLib.Error) as e: print(self.path, e, file=sys.stderr); return self.rendre(500)
         self.rendre(404)
     def do_PUT(self):
-        qui, n = self.qui(), self.taille(500 << 20)
+        qui, n = self.qui(), self.taille(1 << 40)
         if not qui: return self.rendre(403)
-        if not self.path.startswith("/photos/") or not n: return self.rendre(400)
-        nom = urllib.parse.unquote(self.path[8:]); propre = re.sub(r"[\x00-\x1f/\\]", "", nom).lstrip(".")[-120:]
-        if Path(propre).suffix.lower() not in IMAGES: return self.rendre(415)
-        date = self.headers.get("X-Date", ""); date = int(date) if date.isdigit() and 0 < int(date) < 32503680000000 else int(time.time() * 1000)
-        d = dossier_photos() / time.strftime("%Y-%m", time.localtime(date / 1000)); d.mkdir(parents=True, exist_ok=True)
-        if shutil.disk_usage(d).free < n + (1 << 30): return self.rendre(507)
-        tmp = d / f".{secrets.token_hex(8)}.part"
+        if n is None: return self.rendre(400)
+        nom = urllib.parse.unquote(self.path.rpartition("/")[2]); e = self.headers.get("X-Sha256")
+        if e is not None and not re.fullmatch("[0-9a-f]{64}", e): return self.rendre(400)
         try:
-            with open(tmp, "xb") as f:
-                reste = n
-                while reste:
-                    b = self.rfile.read(min(reste, 1 << 18))
-                    if not b: raise ConnectionError
-                    f.write(b); reste -= len(b)
-            os.utime(tmp, (date / 1000, date / 1000))
-            f, k = d / propre, 2
-            while True: # jamais par-dessus une photo qui existe
-                try: os.link(tmp, f); break
-                except FileExistsError: f = d / f"{Path(propre).stem} ({k}){Path(propre).suffix}"; k += 1
-            registre.ajouter(qui, registre.cle(nom, n, date))
+            if m := re.fullmatch("/galerie/vignette/([0-9]{1,18})", self.path):
+                if n > 1 << 20: return self.rendre(413)
+                v = galerie.poser(qui, int(m[1]), self.rfile.read(n)); annoncer(tel=qui, vignette=int(m[1]), fichier=str(v)); return self.rendre(200, {})
+            date = self.headers.get("X-Date", ""); date = int(date) if date.isdigit() and 0 < int(date) < 32503680000000 else None
+            if self.path.startswith("/photos/"):
+                if Path(nom).suffix.lower() not in IMAGES: return self.rendre(415)
+                d = dossier_photos() / time.strftime("%Y-%m", time.localtime(date / 1000 if date else None))
+            elif self.path.startswith("/fichiers/") and e: d = dossier_recus()
+            else: return self.rendre(404)
+            d.mkdir(parents=True, exist_ok=True)
+            if shutil.disk_usage(d).free < n + (1 << 30): return self.rendre(507)
+            f = partage.ranger(self.rfile.read, n, d, nom, e, date)
+        except ValueError: return self.rendre(400)
         except (OSError, ssl.SSLError): self.close_connection = True; return
-        finally: tmp.unlink(missing_ok=True)
-        self.rendre(200, {}); GLib.idle_add(etat.bientot)
+        k = self.headers.get("X-Id", ""); annoncer(tel=qui, recu=str(f), photo=int(k) if k.isdigit() else -1); self.rendre(200, {})
 
 class Serveur(ThreadingHTTPServer):
     daemon_threads, allow_reuse_address = True, True
@@ -273,8 +286,8 @@ def code():
     if port != 1716: q["p"] = port
     u = "bismo://lier?" + urllib.parse.urlencode(q, safe=",") + "&n=" + urllib.parse.quote(appeler(KDEP, KDE + ".daemon", "announcedName").replace(" ", "_"))
     q = subprocess.run(["qrencode", "-t", "ASCII", "-m", "0", "-l", "M", "-o", "-"], input=u, capture_output=True, text=True).stdout.rstrip("\n").split("\n")
-    # une chaîne de 0 et de 1 par ligne ; l'adresse elle-même contient le secret, elle ne sort que dans le dessin
-    return json.dumps({"qr": ["".join("1" if l[k] == "#" else "0" for k in range(0, len(l), 2)) for l in q], "duree": 600} | ({"lien": u} if os.environ.get("BISMO_ESSAI") else {}))
+    # une chaîne de 0 et de 1 par ligne ; « lien » dit la même chose que le dessin, pour le téléphone branché en USB (bismo-cable)
+    return json.dumps({"qr": ["".join("1" if l[k] == "#" else "0" for k in range(0, len(l), 2)) for l in q], "duree": 600, "lien": u})
 
 def nommer():
     """« PC de Prénom », sauf si un nom a déjà été choisi."""
@@ -285,7 +298,22 @@ def nommer():
     appeler(KDEP, KDE + ".daemon", "setAnnouncedName", GLib.Variant("(s)", ((f"PC d’{prenom}" if prenom[0].lower() in "aeiouyéèêàâîïôhœ" else f"PC de {prenom}") if fr else f"{prenom}’s PC",)))
     DONNEES.mkdir(parents=True, exist_ok=True); marque.touch()
 
-XML = f'<node><interface name="{NOM}"><method name="Code"><arg type="s" direction="out"/></method><method name="Etat"><arg type="s" direction="out"/></method><signal name="Change"><arg type="s"/></signal></interface></node>'
+XML = f'<node><interface name="{NOM}"><method name="Code"><arg type="s" direction="out"/></method><method name="Etat"><arg type="s" direction="out"/></method><method name="Demander"><arg type="s" direction="in"/><arg type="s" direction="out"/></method><signal name="Change"><arg type="s"/></signal><signal name="Arrive"><arg type="s"/></signal></interface></node>'
+def traiter(d):
+    """Une demande de la fenêtre, par D-Bus."""
+    i, quoi = d["id"], d["quoi"]
+    if i not in serveur.connus: raise ValueError("téléphone inconnu")
+    if quoi == "lire": return json.dumps({"tel": i, "photos": en_photos(i)}, ensure_ascii=False)
+    if quoi == "galerie":
+        try: demander(i, {"quoi": "liste"})
+        except GLib.Error as e: print("téléphone absent :", e.message, file=sys.stderr)
+        return json.dumps({"tel": i, "photos": en_photos(i)}, ensure_ascii=False)
+    if quoi == "vignettes": ids = galerie.manquantes(i, d["ids"][:400])
+    elif quoi == "photos": ids = [k for k in d["ids"] if k in {p["id"] for p in galerie.lire(i)}]
+    elif quoi == "retirer": threading.Thread(target=envoyer_et_retirer, args=(i, d["fichiers"]), daemon=True).start(); return "{}"
+    else: raise ValueError(quoi)
+    if ids: demander(i, {"quoi": quoi, "ids": ids})
+    return "{}"
 def service():
     global serveur
     for _ in range(40): # KDE Connect fabrique son certificat au premier lancement
@@ -299,12 +327,15 @@ def service():
     except (GLib.Error, OSError) as e: print("nom :", e, file=sys.stderr)
     serveur = Serveur(); threading.Thread(target=serveur.serve_forever, daemon=True).start()
     def methode(c, qui, ch, i, m, args, inv):
-        try: inv.return_value(GLib.Variant("(s)", (code() if m == "Code" else etat.dernier,)))
+        try: inv.return_value(GLib.Variant("(s)", (code() if m == "Code" else traiter(json.loads(args.unpack()[0])) if m == "Demander" else etat.dernier,)))
         except Exception as e: print(m, e, file=sys.stderr); inv.return_dbus_error(NOM + ".Erreur", str(e))
     bus.register_object(CHEMIN, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], methode, None, None)
     def signal(c, qui, chemin, interface, nom, args):
         if nom in ("pairStateChanged", "pairingRequestsChanged"): demandes()
         if nom in ("pairStateChanged", "deviceListChanged", "deviceRemoved"): serveur.renouveler()
+        if nom == "pairStateChanged" and galerie.dossier.is_dir(): # un téléphone oublié ne laisse pas ses photos en miniature ici
+            for d in galerie.dossier.iterdir():
+                if d.name not in serveur.connus: galerie.oublier(d.name)
         etat.bientot()
     bus.signal_subscribe(KDE, None, None, None, None, Gio.DBusSignalFlags.NONE, signal)
     bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", GLib.Variant("(su)", (NOM, 4)), None, Gio.DBusCallFlags.NONE, 5000, None)
@@ -313,17 +344,28 @@ def service():
 def suivre():
     dire = lambda s: print(s, flush=True) if s else None
     bus.signal_subscribe(NOM, NOM, "Change", CHEMIN, None, Gio.DBusSignalFlags.NONE, lambda *a: dire(a[5].unpack()[0]))
+    bus.signal_subscribe(NOM, NOM, "Arrive", CHEMIN, None, Gio.DBusSignalFlags.NONE, lambda *a: dire(a[5].unpack()[0]))
     def la(c, n, qui): dire(appeler(CHEMIN, NOM, "Etat", None, NOM))
     Gio.bus_watch_name_on_connection(bus, NOM, Gio.BusNameWatcherFlags.NONE, la, None)
     GLib.timeout_add_seconds(5, lambda: os.getppid() != 1 or os._exit(0)) # la fenêtre est fermée
     GLib.MainLoop().run()
 
-def choisir(i):
+def demande(i, quoi, **k): return appeler(CHEMIN, NOM, "Demander", GLib.Variant("(s)", (json.dumps({"id": i, "quoi": quoi} | k),)), NOM, 20000)
+def envoyer(i, adresses, retirer):
+    """Sans rien retirer, KDE Connect suffit. Un dossier ou un fichier distant n'est jamais retiré."""
+    l = [u if "://" in u else Path(u).absolute().as_uri() for u in adresses]
+    if retirer:
+        c = {u: Gio.File.new_for_uri(u).get_path() for u in l}; oui = [u for u in l if c[u] and Path(c[u]).is_file() and not Path(c[u]).is_symlink()]
+        if oui: demande(i, "retirer", fichiers=[c[u] for u in oui])
+        l = [u for u in l if u not in oui]
+    if l: appeler(appareil(i) + "/share", KDE + ".device.share", "shareUrls", GLib.Variant("(as)", (l,)))
+
+def choisir(i, retirer):
     """La fenêtre « ouvrir un fichier » du bureau, puis envoi."""
     boucle, jeton = GLib.MainLoop(), "bismo" + secrets.token_hex(6); portail = "org.freedesktop.portal.Desktop"
     def reponse(*a):
         code, r = a[5].unpack()
-        if code == 0 and r.get("uris"): appeler(appareil(i) + "/share", KDE + ".device.share", "shareUrls", GLib.Variant("(as)", (r["uris"],)))
+        if code == 0 and r.get("uris"): envoyer(i, r["uris"], retirer)
         boucle.quit()
     bus.signal_subscribe(portail, "org.freedesktop.portal.Request", "Response", f"/org/freedesktop/portal/desktop/request/{bus.get_unique_name()[1:].replace('.', '_')}/{jeton}", None, Gio.DBusSignalFlags.NONE, reponse)
     fr = os.environ.get("LANG", "fr").startswith("fr")
@@ -337,9 +379,11 @@ def principal(a):
     if len(a) < 2 or not ID.fullmatch(a[1]): sys.exit(__doc__)
     quoi, d, reste = a[0], appareil(a[1]), a[2:]
     if quoi == "sonner": appeler(d + "/findmyphone", KDE + ".device.findmyphone", "ring")
-    elif quoi == "choisir": choisir(a[1])
+    elif quoi == "choisir": choisir(a[1], reste == ["--retirer"])
     elif quoi == "oublier": appeler(d, KDE + ".device", "unpair")
-    elif quoi == "envoyer" and reste: appeler(d + "/share", KDE + ".device.share", "shareUrls", GLib.Variant("(as)", ([u if u.startswith("file://") else Path(u).resolve().as_uri() for u in reste],)))
+    elif quoi == "envoyer" and [x for x in reste if x != "--retirer"]: envoyer(a[1], [x for x in reste if x != "--retirer"], "--retirer" in reste)
+    elif quoi in ("galerie", "lire"): print(demande(a[1], quoi))
+    elif quoi in ("vignettes", "photos") and reste and all(x.isdigit() for x in reste): demande(a[1], quoi, ids=[int(x) for x in reste])
     elif quoi == "fermer" and reste and reste[0].isalnum(): appeler(f"{d}/notifications/{reste[0]}", KDE + ".device.notifications.notification", "dismiss")
     elif quoi == "repondre" and reste and reste[0].isalnum():
         t = sys.stdin.read().strip()

@@ -9,8 +9,8 @@ android {
         applicationId = "me.thefoxy.bismo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 20270102 // année, numéro, correctif de l'app
-        versionName = "2027.1.2"
+        versionCode = 20270200 // année, numéro, correctif de l'app
+        versionName = "2027.2"
     }
     // site : à télécharger sur bismo.thefoxy.me, sans les notifications. play : pour le Play Store, avec tout
     flavorDimensions += "canal"

@@ -44,6 +44,7 @@ import kotlin.math.abs
         if (Etat.pc == null || invitation != null) Liaison1(invitation, vue) else Couches()
         Petitmot(Modifier.align(Alignment.BottomCenter))
         if (Etat.sonne) Trouve()
+        Retirer()
     }
 }
 
@@ -144,7 +145,7 @@ fun etat() = when (Etat.lien) {
 /** Les couches montrées, par leur numéro : sans les notifications (3) dans l'app du site. */
 private val COUCHES = if (Ecoute.POSSIBLE) listOf(0, 1, 2, 3, 4) else listOf(0, 1, 2, 4)
 private fun bandes() = listOf(
-    Triple(Traits.photo, "Photos", when { !Photos.permises() || !Reglages.photosAuto -> t("Les ranger sur le PC", "Keep them on your PC"); Etat.photosReste > 0 -> t("Encore ${Etat.photosReste} à copier", "${Etat.photosReste} left to copy"); Etat.photosReste == 0 && Etat.photosTotal > 0 -> t("Tout est sur le PC", "All on your PC"); else -> t("Copie automatique", "Automatic copy") }),
+    Triple(Traits.photo, "Photos", if (Photos.permises()) t("À voir et à prendre depuis le PC", "See and grab them from your PC") else t("Les voir sur le PC", "See them on your PC")),
     Triple(Traits.fichier, t("Fichiers", "Files"), t("Envoyer ou recevoir", "Send or receive")),
     Triple(Traits.souris, t("Télécommande", "Remote"), t("Souris, clavier, musique", "Mouse, keyboard, music")),
     Triple(Traits.cloche, "Notifications", if (!Ecoute.permise()) t("Les voir sur le PC", "See them on your PC") else when (val n = Etat.avis.size) { 0 -> t("Rien en attente", "Nothing waiting"); else -> t("$n en attente", "$n waiting") }),
@@ -167,4 +168,11 @@ private fun bandes() = listOf(
 @Composable private fun Trouve() = Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Claires[1].first, Claires[1].second))).touche(t("Arrêter la sonnerie", "Stop ringing")) { Sonnerie.arreter(Bismo.app) }.systemBarsPadding().padding(28.dp), Arrangement.Center, Alignment.CenterHorizontally) {
     val s = rememberInfiniteTransition(label = ""); val a by s.animateFloat(4f, 11f, infiniteRepeatable(tween(260), RepeatMode.Reverse), label = "")
     Kubi(280.dp, Humeur.CONTENT, a); Spacer(Modifier.height(24.dp)); Mot(t("Je suis là !", "Over here!"), 32, FontWeight.Bold); Mot(t("Touche l’écran pour arrêter.", "Tap to stop."), 17, modifier = Modifier.padding(top = 6.dp))
+}
+
+/** Android demande lui-même s'il faut supprimer les photos arrivées sur le PC. */
+@Composable private fun Retirer() {
+    val demande = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { Etat.aRetirer = emptyList(); if (it.resultCode != Activity.RESULT_OK) Etat.message = t("Les originaux restent sur le téléphone.", "The originals stay on your phone.") }
+    val l = Etat.aRetirer
+    LaunchedEffect(l) { if (l.isNotEmpty() && Photos.retirable) runCatching { demande.launch(androidx.activity.result.IntentSenderRequest.Builder(android.provider.MediaStore.createDeleteRequest(Bismo.app.contentResolver, l).intentSender).build()) }.onFailure { noter("supprimer", it); Etat.aRetirer = emptyList() } }
 }

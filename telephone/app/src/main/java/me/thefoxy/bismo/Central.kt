@@ -13,12 +13,15 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLConnection
 import java.net.URLEncoder
+import java.security.MessageDigest
 import android.os.SystemClock
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -121,7 +124,7 @@ object Central {
     private fun <T> essayer(fois: Int, quoi: () -> T): T { repeat(fois - 1) { try { return quoi() } catch (e: IOException) { noter("encore : $e"); Thread.sleep(700) } }; return quoi() }
     fun oublier(prevenir: Boolean = true) {
         val l = liaison; if (prevenir) l?.envoyer(paquet("pair", "pair" to false))
-        Reglages.pc = null; Etat.pc = null; Etat.lien = Lien.AUCUN; Reglages.photosAuto = false; Etat.photosReste = -1; Etat.presse = ""
+        Reglages.pc = null; Etat.pc = null; Etat.lien = Lien.AUCUN; Etat.aRetirer = emptyList(); Etat.presse = ""
         bricoles.execute { Thread.sleep(400); l?.fermer() }
         c.stopService(Intent(c, LienService::class.java)); reveiller()
     }
@@ -168,19 +171,30 @@ object Central {
     }
     private fun recevoirPartage(l: Liaison, p: Paquet) {
         val b = p.corps
-        if (b.has("filename")) {
-            val nom = b.getString("filename").substringAfterLast('/').ifEmpty { "fichier" }
-            val type = URLConnection.guessContentTypeFromName(nom) ?: "application/octet-stream"
-            val r = c.contentResolver
-            val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, nom); put(MediaStore.Downloads.MIME_TYPE, type); put(MediaStore.Downloads.RELATIVE_PATH, "Download/Bismo"); put(MediaStore.Downloads.IS_PENDING, 1) }) ?: return
-            try {
-                if (p.taille > 0) r.openOutputStream(uri)!!.use { f -> l.recevoirContenu(p, { Etat.transfert = Transfert(nom, false, it.toFloat() / p.taille) }, f) }
-                r.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-                android.os.Handler(c.mainLooper).post { Etat.recus.add(0, Recu(nom, uri.toString(), type, p.taille)); while (Etat.recus.size > 30) Etat.recus.removeAt(30); Reglages.recus = Etat.recus.toList() }
-                Notifs.montrer(c, nom, t("Reçu du PC", "Received from your PC"), ouvrir(uri, type))
-            } catch (e: Exception) { noter("réception", e); r.delete(uri, null, null); Etat.message = t("« $nom » n’est pas arrivé en entier.", "“$nom” didn’t arrive completely.") } finally { Etat.transfert = null }
-        } else if (b.has("text")) { val s = b.getString("text"); Etat.presse = s; copier(s); Notifs.montrer(c, t("Texte reçu du PC", "Text from your PC"), s, null)
-        } else if (b.has("url")) { val u = Uri.parse(b.getString("url")); if (u.scheme == "http" || u.scheme == "https") Notifs.montrer(c, t("Page envoyée par le PC", "Page from your PC"), u.toString(), Intent(Intent.ACTION_VIEW, u)) }
+        if (b.has("filename")) poser(b.getString("filename"), p.taille) { f, avance -> if (p.taille > 0) l.recevoirContenu(p, avance, f) }
+        else if (b.has("text")) { val s = b.getString("text"); Etat.presse = s; copier(s); Notifs.montrer(c, t("Texte reçu du PC", "Text from your PC"), s, null)
+        } else if (b.has("url")) { val u = Uri.parse(b.getString("url")); if (u.toString() == "bismo://ordres") Photos.reveiller() else if (u.scheme == "http" || u.scheme == "https") Notifs.montrer(c, t("Page envoyée par le PC", "Page from your PC"), u.toString(), Intent(Intent.ACTION_VIEW, u)) }
+    }
+    /** Range un fichier dans Téléchargements, puis Bismo. Coupé en route, il n'en reste rien. */
+    private fun poser(brut: String, taille: Long, ecrire: (OutputStream, (Long) -> Unit) -> Unit): Boolean {
+        val nom = brut.substringAfterLast('/').ifEmpty { "fichier" }; val type = URLConnection.guessContentTypeFromName(nom) ?: "application/octet-stream"; val r = c.contentResolver
+        val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, nom); put(MediaStore.Downloads.MIME_TYPE, type); put(MediaStore.Downloads.RELATIVE_PATH, "Download/Bismo"); put(MediaStore.Downloads.IS_PENDING, 1) }) ?: return false
+        try {
+            r.openFileDescriptor(uri, "w")!!.use { d -> val f = FileOutputStream(d.fileDescriptor); ecrire(f) { Etat.transfert = Transfert(nom, false, it.toFloat() / maxOf(1, taille)) }; f.flush(); d.fileDescriptor.sync() } // le PC va peut-être retirer l'original
+            r.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            android.os.Handler(c.mainLooper).post { Etat.recus.add(0, Recu(nom, uri.toString(), type, taille)); while (Etat.recus.size > 30) Etat.recus.removeAt(30); Reglages.recus = Etat.recus.toList() }
+            Notifs.montrer(c, nom, t("Reçu du PC", "Received from your PC"), ouvrir(uri, type)); return true
+        } catch (e: Exception) { noter("réception", e); r.delete(uri, null, null); Etat.message = t("« $nom » n’est pas arrivé en entier.", "“$nom” didn’t arrive completely."); return false } finally { Etat.transfert = null }
+    }
+    /** Un fichier que le PC retirera de chez lui : on ne confirme que si l'empreinte est la bonne. */
+    fun recevoirFichier(l: Liaison, o: JSONObject) {
+        val jeton = o.getString("jeton"); val sha = o.getString("sha"); val taille = o.getLong("taille")
+        val la = poser(o.getString("nom"), taille) { f, avance ->
+            val h = MessageDigest.getInstance("SHA-256"); var n = 0L
+            demander(l.pc, l.adresse, "GET", "/fichier/$jeton", patience = 60_000, lire = { e -> val m = ByteArray(64 shl 10); while (true) { val k = e.read(m); if (k < 0) break; f.write(m, 0, k); h.update(m, 0, k); n += k; avance(n) } })
+            if (n != taille || h.digest().hexa() != sha) throw IOException("abîmé en route")
+        }
+        if (la) runCatching { demander(l.pc, l.adresse, "POST", "/fichier/$jeton/recu", JSONObject().put("sha", sha)) }.onFailure { noter("confirmer", it) }
     }
     fun ouvrir(uri: Uri, type: String) = Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 
@@ -221,20 +235,28 @@ object Central {
         if (s.isNullOrEmpty()) { Etat.message = t("Tu n’as rien copié pour l’instant.", "You haven’t copied anything yet."); return false }
         return envoyerTexte(s).also { if (it) Etat.message = t("C’est sur le PC, prêt à coller.", "It’s on your PC, ready to paste.") }
     }
-    fun envoyerFichiers(uris: List<Uri>, fini: (Int) -> Unit = {}) {
+    /** Avec « retirer », le PC vérifie chaque fichier avant qu'on touche à l'original. */
+    fun envoyerFichiers(uris: List<Uri>, retirer: Boolean = false, fini: (Int) -> Unit = {}) {
         envois.execute {
-            var ok = 0
-            for (u in uris) try { envoyerUn(u); ok++ } catch (e: Exception) { noter("envoi", e) }
-            Etat.transfert = null
+            val la = ArrayList<Uri>()
+            for (u in uris) try { envoyerUn(u, retirer); la += u } catch (e: Exception) { noter("envoi", e) }
+            val ok = la.size; Etat.transfert = null
             Etat.message = if (ok == uris.size) (if (ok == 1) t("C’est dans Téléchargements, sur le PC.", "It’s in Downloads, on your PC.") else t("$ok fichiers sont dans Téléchargements, sur le PC.", "$ok files are in Downloads, on your PC.")) else t("${uris.size - ok} fichier(s) ne sont pas partis. Réessaie près du PC.", "${uris.size - ok} file(s) weren’t sent. Try again near your PC.")
+            if (retirer && ok > 0) Photos.retirer(la).let { if (it.isNotEmpty()) Etat.aRetirer = Etat.aRetirer + it }
             fini(ok)
         }
     }
-    private fun envoyerUn(u: Uri) {
+    private fun envoyerUn(u: Uri, verifie: Boolean) {
         val l = liaison ?: throw IOException("pas relié"); val r = c.contentResolver
         var nom = "fichier"; var taille = -1L
         r.query(u, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst()) { it.getString(0)?.let { n -> nom = n }; if (!it.isNull(1)) taille = it.getLong(1) } }
-        val ouvrir: () -> InputStream = { r.openInputStream(u) ?: throw IOException("illisible") }
+        val ouvrir: () -> InputStream = { Photos.ouvrir(u) }
+        if (verifie) {
+            val h = MessageDigest.getInstance("SHA-256"); var n = 0L
+            ouvrir().use { e -> val m = ByteArray(64 shl 10); while (true) { val k = e.read(m); if (k < 0) break; h.update(m, 0, k); n += k } }
+            Etat.transfert = Transfert(nom, true, 0f)
+            demander(l.pc, l.adresse, "PUT", "/fichiers/" + code(nom), entetes = mapOf("X-Sha256" to h.digest().hexa()), taille = n, patience = 120_000, avance = { Etat.transfert = Transfert(nom, true, it.toFloat() / maxOf(1, n)) }, source = ouvrir); return
+        }
         var copie: File? = null
         if (taille <= 0) { copie = File.createTempFile("envoi", null, c.cacheDir); ouvrir().use { e -> copie.outputStream().use { e.copyTo(it) } }; taille = copie.length() }
         try {
@@ -246,19 +268,21 @@ object Central {
 
     // ---- bismo-lien, notre petit serveur sur le PC
     class Refus : IOException("refusé")
-    fun demander(pc: Pc, adresse: String, methode: String, chemin: String, corps: Any? = null, avecCle: Boolean = true, entetes: Map<String, String> = emptyMap(), taille: Long = -1, source: (() -> InputStream)? = null): String {
+    fun demander(pc: Pc, adresse: String, methode: String, chemin: String, corps: Any? = null, avecCle: Boolean = true, entetes: Map<String, String> = emptyMap(), taille: Long = -1, patience: Int = 20_000, avance: (Long) -> Unit = {}, lire: ((InputStream) -> Unit)? = null, source: (() -> InputStream)? = null): String {
         val h = (URL("https://$adresse:${pc.portLien}$chemin").openConnection() as HttpsURLConnection).apply {
-            sslSocketFactory = Cle.contexte(pc.empreinte, avecCle).socketFactory
-            hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true } // le nom ne compte pas : l'empreinte du certificat est déjà vérifiée
-            connectTimeout = 4000; readTimeout = 20000; requestMethod = methode; entetes.forEach { (k, v) -> setRequestProperty(k, v) }
+            sslSocketFactory = Cle.fabrique(pc.empreinte, avecCle)
+            hostnameVerifier = peuImporte // le nom ne compte pas : l'empreinte du certificat est déjà vérifiée
+            connectTimeout = 4000; readTimeout = patience; requestMethod = methode; entetes.forEach { (k, v) -> setRequestProperty(k, v) }
         }
         try {
-            if (source != null) { h.doOutput = true; h.setFixedLengthStreamingMode(taille); source().use { e -> h.outputStream.use { e.copyTo(it, 64 shl 10) } } }
+            if (source != null) { h.doOutput = true; h.setFixedLengthStreamingMode(taille); source().use { e -> h.outputStream.use { s -> val m = ByteArray(64 shl 10); var n = 0L; while (true) { val k = e.read(m); if (k < 0) break; s.write(m, 0, k); n += k; avance(n) } } } }
             else if (corps != null) { h.doOutput = true; h.outputStream.use { it.write(corps.toString().toByteArray()) } }
             if (h.responseCode == HttpURLConnection.HTTP_FORBIDDEN) throw Refus()
             if (h.responseCode !in 200..299) throw IOException("réponse ${h.responseCode}")
+            if (lire != null) { h.inputStream.use(lire); return "" }
             return h.inputStream.use { it.readBytes().decodeToString() }
         } catch (e: IOException) { h.disconnect(); throw e }
     }
+    private val peuImporte = javax.net.ssl.HostnameVerifier { _, _ -> true }
     fun code(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 }

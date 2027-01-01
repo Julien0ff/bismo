@@ -67,7 +67,7 @@ import java.util.concurrent.Executors
             lien != null -> { Mot(t("Je relie les deux…", "Connecting them…"), 32, FontWeight.Bold, c.texte, dire); Mot(t("Garde le téléphone près du PC.", "Keep your phone near your PC."), 17, couleur = c.gris, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 84.dp)) }
             invitation != null -> { // ouvert par un lien, pas par le viseur : une page web pourrait en être à l'origine, on demande
                 Mot(t("Relier à « ${invitation.pc.nom} » ?", "Connect to “${invitation.pc.nom}”?"), 32, FontWeight.Bold, c.texte, dire)
-                Mot(t("N’accepte que si ce code est affiché sur ton propre PC, maintenant.", "Only accept if this code is showing on your own PC right now."), 17, couleur = c.gris, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 26.dp))
+                Mot(t("N’accepte que si c’est ton propre PC, et que tu es en train de le relier.", "Only accept if this is your own PC and you’re connecting it right now."), 17, couleur = c.gris, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 26.dp))
                 Bouton(t("Relier", "Connect"), Modifier.fillMaxWidth(), fond = Violet) { lien = invitation }; Bouton(t("Annuler", "Cancel"), Modifier.fillMaxWidth(), fond = Color.Transparent, couleur = c.texte) { vue() } }
             else -> {
                 Mot(if (rate != null) t("Ça n’a pas marché.", "That didn’t work.") else t("Relie ton PC.", "Connect your PC."), 32, FontWeight.Bold, c.texte, dire.semantics { heading() })

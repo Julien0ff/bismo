@@ -23,7 +23,6 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.provider.MediaStore
 import java.net.Inet4Address
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -34,7 +33,6 @@ class LienService : Service() {
         override fun onAvailable(n: Network) { chercher(); Central.reveiller() }
         override fun onLost(n: Network) { Central.reveiller() }
     }
-    private val photos = object : android.database.ContentObserver(Handler(Looper.getMainLooper())) { override fun onChange(s: Boolean) = Photos.reveiller() }
     private var ecoute: NsdManager.DiscoveryListener? = null
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -44,12 +42,11 @@ class LienService : Service() {
         startForeground(1, notif(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         registerReceiver(batterie, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         getSystemService(ConnectivityManager::class.java).registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET).build(), reseau)
-        contentResolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, photos)
         chercher()
     }
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int { if (Etat.pc == null) { stopSelf(); return START_NOT_STICKY }; Central.demarrer(); return START_STICKY }
     override fun onDestroy() {
-        service = null; unregisterReceiver(batterie); contentResolver.unregisterContentObserver(photos)
+        service = null; unregisterReceiver(batterie)
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(reseau) }
         ecoute?.let { runCatching { getSystemService(NsdManager::class.java).stopServiceDiscovery(it) } }
         super.onDestroy()

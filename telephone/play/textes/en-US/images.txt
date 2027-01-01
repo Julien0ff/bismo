@@ -1,5 +1,5 @@
 banniere: The name Bismo Connect above five coloured layers, with Kubi, a smiling yellow character.
 1: The app’s home: the PC is connected, with layers for Photos, Files, Remote, Notifications, and Copy and paste.
-2: The Photos page, with copying to the PC turned on and a grid of photos.
+2: The Photos page, with two photos selected and the button to send them.
 3: The Notifications page, with two messages and the choice of apps shown on the PC.
 4: The Remote page: a large touchpad with Keyboard and Lock buttons.

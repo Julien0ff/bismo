@@ -64,6 +64,9 @@ object Cle {
 
     /** N'accepte qu'un seul certificat : celui dont l'empreinte était dans le QR code. */
     fun contexte(empreinte: String, avecCle: Boolean = true): SSLContext = prets.getOrPut("$empreinte$avecCle") { fabriquer(empreinte, avecCle) }
+    /** Toujours le même objet pour un PC : sans ça, Android rouvre une connexion chiffrée à chaque demande. */
+    fun fabrique(empreinte: String, avecCle: Boolean): javax.net.ssl.SSLSocketFactory = fabriques.getOrPut("$empreinte$avecCle") { contexte(empreinte, avecCle).socketFactory }
+    private val fabriques = java.util.concurrent.ConcurrentHashMap<String, javax.net.ssl.SSLSocketFactory>()
     private val prets = java.util.concurrent.ConcurrentHashMap<String, SSLContext>()
     private fun fabriquer(empreinte: String, avecCle: Boolean): SSLContext {
         val cert = certificat(); val cle = coffre.getKey(NOM, null) as PrivateKey

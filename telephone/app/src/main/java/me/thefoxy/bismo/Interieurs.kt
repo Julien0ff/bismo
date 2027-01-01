@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -63,27 +64,36 @@ private val Bord = 24.dp
 
 // ---- Photos
 @Composable fun CouchePhotos() {
-    var ok by remember { mutableStateOf(Photos.permises()) }; var liste by remember { mutableStateOf(emptyList<Photo>()) }
-    LifecycleResumeEffect(Unit) { ok = Photos.permises(); onPauseOrDispose { } }
-    LaunchedEffect(ok, Etat.photosTotal) { liste = withContext(Dispatchers.IO) { Photos.lister(240) } }
-    val demander = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok = it; if (it) { Reglages.photosAuto = true; Photos.reveiller() } else Etat.message = t("Autorise les photos dans les réglages du téléphone pour les copier.", "Allow photos in your phone’s settings to copy them.") }
+    var ok by remember { mutableStateOf(Photos.permises()) }; var tout by remember { mutableStateOf(Photos.toutes()) }; var tour by remember { mutableIntStateOf(0) }; var liste by remember { mutableStateOf(emptyList<Photo>()) }
+    val prises = remember { mutableStateListOf<Long>() }
+    LifecycleResumeEffect(Unit) { ok = Photos.permises(); tout = Photos.toutes(); tour++; onPauseOrDispose { } }
+    LaunchedEffect(ok, tour, Etat.aRetirer) { liste = withContext(Dispatchers.IO) { Photos.lister(600) }; prises.retainAll(liste.map { it.id }.toSet()) }
+    val demander = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ok = Photos.permises(); tout = Photos.toutes(); tour++; if (!ok) Etat.message = t("Autorise les photos dans les réglages du téléphone pour les voir sur le PC.", "Allow photos in your phone’s settings to see them on your PC.") }
     val choisir = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { if (it.isNotEmpty()) Central.envoyerFichiers(it) }
-    LazyVerticalGrid(GridCells.Fixed(3), contentPadding = PaddingValues(Bord, 6.dp, Bord, 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(span = { GridItemSpan(3) }) {
-            Column {
-                Reglage(t("Copier mes photos sur le PC", "Copy my photos to my PC"), when {
-                    !Reglages.photosAuto || !ok -> t("Bismo Connect envoie à ton PC les photos de l’appareil, celles d’avant et les prochaines, même quand l’app est fermée. Rien n’est effacé du téléphone.", "Bismo Connect sends your camera photos to your PC, past and future ones, even when the app is closed. Nothing is deleted from your phone.")
-                    Etat.photosReste > 0 -> t("Encore ${Etat.photosReste} à copier.", "${Etat.photosReste} left to copy.")
-                    Etat.photosReste == 0 && Etat.photosTotal == 0 -> t("Pas encore de photo sur ce téléphone.", "No photos on this phone yet.")
-                    Etat.photosReste == 0 -> t("Tout est dans Images, puis Téléphone.", "All in Pictures, then Phone.")
-                    else -> t("Je m’en occupe dès que le PC est là.", "I’ll do it as soon as your PC is around.")
-                }, Reglages.photosAuto && ok) { if (!ok) demander.launch(Photos.permission) else { Reglages.photosAuto = !Reglages.photosAuto; Photos.reveiller() } }
-                Bouton(t("Choisir des photos à envoyer", "Pick photos to send"), Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 18.dp), Traits.envoyer) { if (relieOuDire()) choisir.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
-            }
+    if (!ok) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Bord, 6.dp)) {
+        Mot(t("Ton PC peut montrer la galerie de ce téléphone. Tu y choisis les photos à télécharger, les autres ne bougent pas.", "Your PC can show this phone’s gallery. You pick which photos to download there, the others stay put."), 18)
+        Mot(t("Pour ça, Bismo Connect envoie au PC la liste de tes photos et leurs miniatures quand tu ouvres « Téléphone » sur le PC, même si l’app est fermée ici. Tout passe par ton Wi-Fi, jamais par Internet.", "To do this, Bismo Connect sends your PC the list of your photos and their thumbnails when you open “Phone” on the PC, even if the app is closed here. It all goes over your Wi-Fi, never the Internet."), 16, modifier = Modifier.padding(top = 12.dp, bottom = 24.dp))
+        Bouton(t("Autoriser les photos", "Allow photos"), Modifier.fillMaxWidth()) { demander.launch(Photos.permissions) }
+        Bouton(t("Choisir seulement quelques photos à envoyer", "Just pick a few photos to send"), Modifier.fillMaxWidth().padding(top = 12.dp), fond = Voile, couleur = Encre) { if (relieOuDire()) choisir.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
+    }; return }
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Fixed(3), contentPadding = PaddingValues(Bord, 6.dp, Bord, 130.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(span = { GridItemSpan(3) }) { Column(Modifier.padding(bottom = 10.dp)) {
+                Mot(if (liste.isEmpty()) t("Pas encore de photo ici.", "No photos here yet.") else t("Touche les photos à envoyer. Tu peux aussi les prendre depuis le PC, dans « Téléphone ».", "Tap the photos to send. You can also grab them from your PC, in “Phone”."), 16)
+                if (!tout) Bouton(t("Montrer d’autres photos", "Show more photos"), Modifier.padding(top = 12.dp), fond = Voile, couleur = Encre) { demander.launch(Photos.permissions) }
+                if (Photos.retirable) Supprimer(Photos.entieres()) { demander.launch(Photos.permissions) }
+            } }
+            items(liste, key = { it.id }) { p -> val rang = prises.indexOf(p.id)
+                Box { Vignette(p.uri, p.nom + if (rang >= 0) t(", choisie", ", selected") else "") { if (rang >= 0) prises.remove(p.id) else prises.add(p.id) }
+                    if (rang >= 0) Box(Modifier.matchParentSize().border(4.dp, Encre, RoundedCornerShape(20.dp)), Alignment.TopEnd) { Box(Modifier.padding(8.dp).size(28.dp).background(Encre, CircleShape), Alignment.Center) { Mot("${rang + 1}", 14, FontWeight.Bold, Color.White) } } } }
         }
-        items(liste, key = { it.id }) { Vignette(it.uri, it.nom) { voir(it.uri, "image/*") } }
+        if (prises.isNotEmpty()) Bouton(if (prises.size == 1) t("Envoyer 1 photo", "Send 1 photo") else t("Envoyer ${prises.size} photos", "Send ${prises.size} photos"), Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Bord).fillMaxWidth(), Traits.envoyer) {
+            if (relieOuDire()) { val parId = liste.associateBy { it.id }; Central.envoyerFichiers(prises.mapNotNull { parId[it]?.uri }, Reglages.retirer && Photos.retirable && Photos.entieres()); prises.clear() } }
     }
 }
+/** « pret » : Android nous donne les photos entières. Sinon, supprimer l'original ferait perdre le lieu de prise de vue. */
+@Composable private fun Supprimer(pret: Boolean = true, autoriser: () -> Unit = {}) = Reglage(t("Supprimer du téléphone après l’envoi", "Delete from phone after sending"),
+    t("Seulement une fois bien arrivé sur le PC.", "Only once it has safely reached your PC."), Reglages.retirer && pret) { if (!pret) { Reglages.retirer = true; autoriser() } else Reglages.retirer = !Reglages.retirer }
 private fun voir(u: Uri, type: String) { runCatching { Bismo.app.startActivity(Central.ouvrir(u, type)) }.onFailure { Etat.message = t("Aucune app ne sait ouvrir ça.", "No app can open this.") } }
 private fun relieOuDire(): Boolean = (Central.liaison != null).also { if (!it) Etat.message = t("Le PC est éteint ou trop loin.", "Your PC is off or too far away.") }
 @Composable private fun Vignette(u: Uri, nom: String, action: () -> Unit) {
@@ -94,10 +104,11 @@ private fun relieOuDire(): Boolean = (Central.liaison != null).also { if (!it) E
 
 // ---- Fichiers
 @Composable fun CoucheFichiers() {
-    val choisir = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) Central.envoyerFichiers(it) }
+    val choisir = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) Central.envoyerFichiers(it, Reglages.retirer) }
     LazyColumn(contentPadding = PaddingValues(Bord, 10.dp, Bord, 40.dp)) {
         item {
             Bouton(t("Envoyer des fichiers", "Send files"), Modifier.fillMaxWidth(), Traits.envoyer) { if (relieOuDire()) choisir.launch(arrayOf("*/*")) }
+            Supprimer()
             Etat.transfert?.let { Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Kubi(64.dp, Humeur.CONTENT, 2f + it.part * 8f); Column(Modifier.padding(start = 12.dp)) { Mot(it.nom, 17, FontWeight.SemiBold, lignes = 1); Mot((if (it.versPc) t("Vers le PC, ", "To your PC, ") else t("Depuis le PC, ", "From your PC, ")) + "${(it.part * 100).toInt()} %", 15) } } }
             Mot(t("Reçus du PC", "From your PC"), 20, FontWeight.Bold, modifier = Modifier.padding(top = 28.dp, bottom = 6.dp))

@@ -33,8 +33,9 @@ object Reglages {
         brut.replace(Regex("[\"',;:.!?()\\[\\]<>]"), "").trim().take(32).ifEmpty { "Android" }
     }
     var pc: Pc? get() = Pc.lire(p.getString("pc", null)); set(v) = p.edit().putString("pc", v?.json()).apply()
-    private val _photos by lazy { mutableStateOf(p.getBoolean("photos", false)) }
-    var photosAuto: Boolean get() = _photos.value; set(v) { _photos.value = v; p.edit().putBoolean("photos", v).apply() }
+    private val _retirer by lazy { mutableStateOf(p.getBoolean("retirer", false)) }
+    /** Supprimer du téléphone ce qui est bien arrivé sur le PC. */
+    var retirer: Boolean get() = _retirer.value; set(v) { _retirer.value = v; p.edit().putBoolean("retirer", v).apply() }
     var recus: List<Recu>
         get() = runCatching { JSONArray(p.getString("recus", "[]")).run { List(length()) { getJSONObject(it).run { Recu(getString("nom"), getString("uri"), getString("type"), getLong("taille")) } } } }.getOrDefault(emptyList())
         set(v) = p.edit().putString("recus", JSONArray(v.map { JSONObject().put("nom", it.nom).put("uri", it.uri).put("type", it.type).put("taille", it.taille) }).toString()).apply()
@@ -58,8 +59,7 @@ object Etat {
     var transfert by mutableStateOf<Transfert?>(null)
     var presse by mutableStateOf("")            // dernier texte copié sur le PC
     var message by mutableStateOf<String?>(null) // petit mot passager
-    var photosTotal by mutableStateOf(0)
-    var photosReste by mutableStateOf(-1)       // -1 : pas encore comparé
+    var aRetirer by mutableStateOf(emptyList<android.net.Uri>()) // arrivées sur le PC, Android doit encore demander pour les supprimer
     var sonne by mutableStateOf(false)
     val recus = mutableStateListOf<Recu>()
     val avis = mutableStateListOf<Avis>()
