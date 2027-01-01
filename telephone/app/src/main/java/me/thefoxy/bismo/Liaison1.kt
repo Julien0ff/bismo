@@ -72,7 +72,8 @@ import java.util.concurrent.Executors
             else -> {
                 Mot(if (rate != null) t("Ça n’a pas marché.", "That didn’t work.") else t("Relie ton PC.", "Connect your PC."), 32, FontWeight.Bold, c.texte, dire.semantics { heading() })
                 Mot(rate ?: t("Sur le PC, ouvre l’app Téléphone : elle affiche un code à scanner. Pas de compte, rien ne passe par Internet.", "On your PC, open the Phone app: it shows a code to scan. No account, nothing goes through the Internet."), 17, couleur = c.gris, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 26.dp))
-                Bouton(t("Scanner le code", "Scan the code"), Modifier.fillMaxWidth(), fond = Violet) { rate = null; if (x.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scan = true else camera.launch(Manifest.permission.CAMERA) } }
+                Bouton(t("Scanner le code", "Scan the code"), Modifier.fillMaxWidth(), fond = Violet) { rate = null; if (x.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scan = true else camera.launch(Manifest.permission.CAMERA) }
+                Confidentialite(c.gris, Modifier.padding(top = 6.dp)) }
         }
     }
 }

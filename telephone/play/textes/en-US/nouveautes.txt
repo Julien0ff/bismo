@@ -1,0 +1,1 @@
+First version: photos, notifications, files, remote and copy and paste with your Bismo PC.

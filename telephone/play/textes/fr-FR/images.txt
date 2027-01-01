@@ -1,0 +1,6 @@
+banniere : Le nom Bismo Connect au-dessus de cinq couches de couleur, avec Kubi, un personnage jaune qui sourit.
+1 : L’accueil de l’app : le PC est relié, avec les couches Photos, Fichiers, Télécommande, Notifications et Copier-coller.
+2 : La page Photos, avec la copie vers le PC activée et une grille de photos.
+3 : La page Notifications, avec deux messages et le choix des apps montrées sur le PC.
+4 : La page Télécommande : un grand pavé tactile et les boutons Clavier et Verrouiller.
+5 : La page Copier-coller, avec le dernier texte copié sur le PC.

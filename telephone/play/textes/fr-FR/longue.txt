@@ -1,0 +1,19 @@
+Bismo Connect relie ton téléphone à un PC sous Bismo. Il faut donc un PC avec le système Bismo pour s’en servir : bismo.thefoxy.me
+
+Pour commencer, ouvre l’app Téléphone sur le PC et scanne le code affiché. Il n’y a pas de compte à créer. Ensuite, les deux se retrouvent tout seuls dès qu’ils sont sur le même réseau.
+
+Ce que tu peux faire
+
+• Photos : celles de l’appareil photo se copient sur le PC, les anciennes comme les prochaines. Tu peux aussi en choisir quelques-unes. Rien n’est effacé du téléphone.
+• Notifications : elles s’affichent sur le PC, et tu réponds aux messages avec ton clavier. Tu choisis les apps à montrer.
+• Fichiers : envoie-les dans un sens ou dans l’autre, aussi depuis le menu de partage d’Android.
+• Télécommande : le téléphone devient la souris et le clavier du PC. Il contrôle aussi la musique et le verrouillage.
+• Copier-coller : un texte copié sur le PC est prêt à coller sur le téléphone. Dans l’autre sens, un bouton suffit.
+
+Tes affaires restent chez toi
+
+Tout passe directement du téléphone au PC, chiffré, sur ton réseau. Il n’y a ni serveur, ni publicité, ni statistiques.
+
+Les photos et les notifications ne partent vers ton PC que si tu l’actives, même quand l’app est fermée. La caméra sert seulement à lire le code du PC. Tu peux tout arrêter quand tu veux avec « Oublier ce PC ».
+
+Le code de Bismo et de l’app est public : github.com/Julien0ff/bismo

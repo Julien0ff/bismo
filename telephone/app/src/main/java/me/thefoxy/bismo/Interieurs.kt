@@ -72,7 +72,7 @@ private val Bord = 24.dp
         item(span = { GridItemSpan(3) }) {
             Column {
                 Reglage(t("Copier mes photos sur le PC", "Copy my photos to my PC"), when {
-                    !Reglages.photosAuto || !ok -> t("Celles d’avant et les prochaines, dès que le PC est là. Rien n’est effacé du téléphone.", "Past and future ones, whenever your PC is around. Nothing is deleted from your phone.")
+                    !Reglages.photosAuto || !ok -> t("Bismo Connect envoie à ton PC les photos de l’appareil, celles d’avant et les prochaines, même quand l’app est fermée. Rien n’est effacé du téléphone.", "Bismo Connect sends your camera photos to your PC, past and future ones, even when the app is closed. Nothing is deleted from your phone.")
                     Etat.photosReste > 0 -> t("Encore ${Etat.photosReste} à copier.", "${Etat.photosReste} left to copy.")
                     Etat.photosReste == 0 && Etat.photosTotal == 0 -> t("Pas encore de photo sur ce téléphone.", "No photos on this phone yet.")
                     Etat.photosReste == 0 -> t("Tout est dans Images, puis Téléphone.", "All in Pictures, then Phone.")
@@ -174,7 +174,7 @@ private suspend fun pave(s: androidx.compose.ui.input.pointer.PointerInputScope)
     var ok by remember { mutableStateOf(Ecoute.permise()) }; val c = LocalContext.current; var muettes by remember { mutableStateOf(Reglages.muettes) }
     LifecycleResumeEffect(Unit) { ok = Ecoute.permise(); onPauseOrDispose { } }
     if (!ok) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Bord)) {
-        Mot(t("Tes notifications s’affichent aussi sur le PC, et tu peux répondre aux messages de là-bas.", "Your notifications also show on your PC, and you can reply to messages from there."), 18)
+        Mot(t("Bismo Connect lit tes notifications et les envoie à ton PC, même quand l’app est fermée. Tu les vois là-bas et tu peux répondre aux messages.", "Bismo Connect reads your notifications and sends them to your PC, even when the app is closed. You see them there and can reply to messages."), 18)
         Mot(t("Elles vont droit au PC par ton Wi-Fi, sans passer par Internet.", "They go straight to your PC over your Wi-Fi, never through the Internet."), 16, modifier = Modifier.padding(top = 12.dp, bottom = 24.dp))
         Bouton(t("Autoriser", "Allow"), Modifier.fillMaxWidth()) { runCatching { c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }
         Mot(t("Le téléphone ouvre une liste : choisis Bismo Connect.", "Your phone opens a list: pick Bismo Connect."), 15, modifier = Modifier.padding(top = 12.dp).align(Alignment.CenterHorizontally), centre = true)
@@ -199,13 +199,17 @@ private suspend fun pave(s: androidx.compose.ui.input.pointer.PointerInputScope)
     }
 }
 
+@Composable fun Confidentialite(couleur: Color, modifier: Modifier = Modifier) { val c = LocalContext.current; val nom = t("Confidentialité", "Privacy")
+    Box(modifier.touche(nom) { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://bismo.thefoxy.me/confidentialite.html#bismo-connect"))) } }.heightIn(min = 48.dp), Alignment.CenterStart) { Mot(nom, 16, FontWeight.SemiBold, couleur) } }
+
 // ---- Le PC lui-même (derrière Kubi)
 @Composable fun CouchePc() {
     var sur by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Bord, 6.dp, Bord, 24.dp)) {
         Mot(etat() + ".", 18)
         Mot(t("Tout passe directement entre le téléphone et le PC, chiffré, sur ton Wi-Fi. Le lien se refait tout seul dès que les deux sont au même endroit.", "Everything goes straight between your phone and your PC, encrypted, over your Wi-Fi. They reconnect on their own whenever they’re in the same place."), 16, modifier = Modifier.padding(top = 10.dp))
-        Spacer(Modifier.height(26.dp))
+        Confidentialite(Encre, Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(18.dp))
         if (!sur) Bouton(t("Oublier ce PC", "Forget this PC"), Modifier.align(Alignment.Start), fond = Voile, couleur = Encre) { sur = true }
         else { Mot(t("Il faudra scanner le code du PC à nouveau. Tes photos et fichiers restent des deux côtés.", "You’ll have to scan the PC’s code again. Photos and files stay on both sides."), 16); Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp)) { Bouton(t("Garder", "Keep")) { sur = false }; Bouton(t("Oublier", "Forget"), fond = Voile, couleur = Encre) { Central.oublier() } } }
     }
