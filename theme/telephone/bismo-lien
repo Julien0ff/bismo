@@ -45,12 +45,13 @@ class Etat:
         d = appareil(i)
         try: p = proprietes(d, KDE + ".device")
         except GLib.Error: return None
-        t = {"id": i, "nom": p.get("name", ""), "la": p.get("isReachable", False), "batterie": -1, "branche": False, "notifs": []}
+        t = {"id": i, "nom": p.get("name", ""), "la": p.get("isReachable", False), "batterie": -1, "branche": False, "avis": False, "notifs": []} # avis : l'app sait montrer ses notifications (pas celle du site)
         if not t["la"]: return t
         try: b = proprietes(d + "/battery", KDE + ".device.battery"); t["batterie"], t["branche"] = b["charge"], b["isCharging"]
         except (GLib.Error, KeyError): pass
         try:
-            for n in appeler(d + "/notifications", KDE + ".device.notifications", "activeNotifications"):
+            actives = appeler(d + "/notifications", KDE + ".device.notifications", "activeNotifications"); t["avis"] = True
+            for n in actives:
                 try: q = proprietes(f"{d}/notifications/{n}", KDE + ".device.notifications.notification")
                 except GLib.Error: continue
                 t["notifs"].append({"id": n, "app": q.get("appName", ""), "titre": q.get("title", ""), "texte": q.get("text", ""), "image": q.get("iconPath", "") if q.get("hasIcon") else "", "repondre": bool(q.get("replyId"))})

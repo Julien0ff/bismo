@@ -29,9 +29,6 @@
             <intent-filter android:label="@string/envoyer"><action android:name="android.intent.action.PROCESS_TEXT" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
         </activity>
         <service android:name=".LienService" android:exported="false" android:foregroundServiceType="connectedDevice" />
-        <service android:name=".Ecoute" android:exported="false" android:label="Bismo Connect" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
-        </service>
         <receiver android:name=".Demarrage" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
     </application>
 </manifest>

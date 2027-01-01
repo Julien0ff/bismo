@@ -1,7 +1,6 @@
 ## Ce que ça fait
 - **Photos.** Tes photos se rangent sur le PC, si tu l’actives. Une photo effacée du PC ne revient pas, et rien n’est jamais effacé du téléphone.
 - **Fichiers.** Envoie dans les deux sens. Sur le PC, tu les déposes sur le dessin du téléphone.
-- **Notifications.** Elles s’affichent sur le PC. Tu peux répondre à un message depuis là.
 - **Copier-coller.** Un texte copié sur le PC se colle sur le téléphone. Dans l’autre sens, tu l’envoies depuis l’app.
 - **Télécommande.** Souris, clavier et musique du PC, depuis le canapé.
 
@@ -13,6 +12,9 @@
 3. Dans Bismo Connect, touche « Scanner le code » et vise l’écran.
 
 C’est tout. Tu ne le fais qu’une fois, et il n’y a pas de compte à créer.
+
+## Et les notifications ?
+Elles arriveront sur le PC avec la version du Play Store, en préparation. Android bloque l’installation des apps qui lisent les notifications quand elles viennent d’ailleurs.
 
 ## Ce qu’il faut
 - Android 10 ou plus récent. Il n’y a pas encore d’app pour iPhone.

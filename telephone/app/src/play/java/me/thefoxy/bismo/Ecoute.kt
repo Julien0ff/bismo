@@ -52,6 +52,7 @@ class Ecoute : NotificationListenerService() {
     private fun reponse(n: Notification) = n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
 
     companion object {
+        const val POSSIBLE = true
         private var moi: Ecoute? = null
         private val fil = Executors.newSingleThreadExecutor()
         fun permise() = Settings.Secure.getString(Bismo.app.contentResolver, "enabled_notification_listeners")?.contains(ComponentName(Bismo.app, Ecoute::class.java).flattenToString()) == true

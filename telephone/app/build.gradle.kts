@@ -9,9 +9,12 @@ android {
         applicationId = "me.thefoxy.bismo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 202701
-        versionName = "2027.1"
+        versionCode = 20270101 // année, numéro, correctif de l'app
+        versionName = "2027.1.1"
     }
+    // site : à télécharger sur bismo.thefoxy.me, sans les notifications. play : pour le Play Store, avec tout
+    flavorDimensions += "canal"
+    productFlavors { create("site") { dimension = "canal"; isDefault = true }; create("play") { dimension = "canal" } }
     // La vraie clé vit hors du projet. Sans elle, l'app se fabrique quand même, avec la clé d'essai du SDK
     val coffre = file(System.getenv("BISMO_CLE_ANDROID") ?: "${System.getProperty("user.home")}/.local/share/bismo-signature-android/bismo.p12")
     signingConfigs { if (coffre.exists()) create("bismo") {

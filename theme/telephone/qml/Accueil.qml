@@ -125,10 +125,10 @@ Window {
             Row { spacing: 8; Bouton { plein: true; texte: ui.t("non"); onClic: ui.sur = false } Bouton { texte: ui.t("oui"); onClic: { ui.sur = false; ui.faire("oublier") } } }
         }
         Flickable {
-            id: vue; visible: !ui.sur; anchors { left: parent.left; leftMargin: 372; right: parent.right; rightMargin: 30; top: parent.top; bottom: parent.bottom }
+            id: vue; visible: !ui.sur; anchors { left: parent.left; leftMargin: 350; right: parent.right; rightMargin: 30; top: parent.top; bottom: parent.bottom }
             contentHeight: col.height + 72; boundsBehavior: Flickable.StopAtBounds; clip: true
             Column {
-                id: col; y: 40; width: vue.width - 18
+                id: col; x: 22; y: 40; width: vue.width - 40 // 22 : la place du dernier bouton, qui déborde à gauche
                 Text { width: parent.width; elide: Text.ElideRight; text: ui.tel ? ui.tel.nom : ""; color: ui.encre; font { family: ui.police; pixelSize: 32; weight: Font.Bold } Accessible.role: Accessible.Heading }
                 Text { width: parent.width; topPadding: 3; color: ui.gris; font { family: ui.police; pixelSize: 16 } text: !ui.tel ? "" : !ui.tel.la ? ui.t("loin") + ". " + ui.t("loinP") : ui.tel.batterie < 0 ? ui.t("la") : ui.t(ui.tel.branche ? "charge" : "batterie", ui.tel.batterie); wrapMode: Text.WordWrap }
                 Row {
@@ -136,8 +136,8 @@ Window {
                     Action { trait: ui.traits.envoyer; texte: ui.t("envoyer"); plein: true; onClic: ui.faire("choisir") }
                     Action { trait: ui.traits.sonner; texte: ui.t("sonner"); onClic: ui.faire("sonner") }
                 }
-                Text { topPadding: 32; bottomPadding: 6; text: ui.t("notifs"); visible: !!ui.tel && ui.tel.la; color: ui.encre; font { family: ui.police; pixelSize: 20; weight: Font.Bold } Accessible.role: Accessible.Heading }
-                Text { width: parent.width; visible: !!ui.tel && ui.tel.la && !ui.tel.notifs.length; wrapMode: Text.WordWrap; lineHeight: 1.3; text: ui.t("rien"); color: ui.gris; font { family: ui.police; pixelSize: 15 } }
+                Text { topPadding: 32; bottomPadding: 6; text: ui.t("notifs"); visible: !!ui.tel && ui.tel.la && ui.tel.avis; color: ui.encre; font { family: ui.police; pixelSize: 20; weight: Font.Bold } Accessible.role: Accessible.Heading }
+                Text { width: parent.width; visible: !!ui.tel && ui.tel.la && ui.tel.avis && !ui.tel.notifs.length; wrapMode: Text.WordWrap; lineHeight: 1.3; text: ui.t("rien"); color: ui.gris; font { family: ui.police; pixelSize: 15 } }
                 Repeater { model: ui.tel ? ui.tel.notifs.slice(0, 12) : []; Avis { width: col.width } }
                 Item {
                     width: parent.width; height: 66
@@ -164,7 +164,7 @@ Window {
                     }
                 }
                 Item { width: 1; height: 26 }
-                Bouton { x: -22; implicitHeight: 44; texte: ui.t("oublier"); onClic: ui.sur = true }
+                Bouton { x: -16; implicitHeight: 44; texte: ui.t("oublier"); onClic: ui.sur = true }
             }
         }
     }

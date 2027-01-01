@@ -109,8 +109,8 @@ data class Pc(val id: String, val nom: String, val empreinte: String, val adress
 }
 
 const val VERSION = 8
-private val RECUS = listOf("notification.request", "notification.reply", "notification.action", "share.request", "clipboard", "clipboard.connect", "findmyphone.request", "mpris", "battery", "mousepad.keyboardstate", "lock")
-private val ENVOYES = listOf("notification", "share.request", "clipboard", "battery", "mpris.request", "mousepad.request", "lock.request")
+private val RECUS = listOf("notification.request", "notification.reply", "notification.action", "share.request", "clipboard", "clipboard.connect", "findmyphone.request", "mpris", "battery", "mousepad.keyboardstate", "lock").filter { Ecoute.POSSIBLE || !it.startsWith("notification") }
+private val ENVOYES = listOf("notification", "share.request", "clipboard", "battery", "mpris.request", "mousepad.request", "lock.request").filter { Ecoute.POSSIBLE || it != "notification" }
 
 /** Une connexion ouverte avec le PC. */
 class Liaison(val pc: Pc, val adresse: String, private val recu: (Liaison, Paquet) -> Unit, private val coupee: (Liaison) -> Unit) {

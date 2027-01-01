@@ -27,6 +27,6 @@ Le transport est le protocole de KDE Connect, version 8. `bismo-lien` ajoute le 
 ## Fabriquer
 ```sh
 docker run --rm --privileged -v "$PWD:/projet" archlinux:base-devel /projet/cle/atelier.sh   # paquet et image de la clé
-cd telephone && ./gradlew :app:assembleRelease                                                # app Android
+cd telephone && ./gradlew :app:assembleSiteRelease                                                # app Android
 ```
 Le conteneur demande `--privileged` parce que la fabrication de l'image monte des disques. Compter une dizaine de Go libres.

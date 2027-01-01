@@ -12,10 +12,10 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v7
-      - id: v
+      - id: v # l'app peut avoir un correctif de plus : 2027.1.1 va avec 2027.1
         run: |
           v=$(jq -r .version cle/version.json); app=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' telephone/app/build.gradle.kts)
-          [ "$v" = "$app" ] || { echo "::error::version.json dit $v, l'app dit $app"; exit 1; }
+          [[ $app = "$v" || $app = "$v".* ]] || { echo "::error::version.json dit $v, l'app dit $app"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then echo "::error::l'étiquette est $GITHUB_REF_NAME, version.json dit $v"; exit 1; fi
           [ -f "docs/versions/$v.md" ] || { echo "::error::écris les nouveautés dans docs/versions/$v.md"; exit 1; }
           echo "v=$v" >> "$GITHUB_OUTPUT"

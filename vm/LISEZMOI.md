@@ -36,7 +36,7 @@ Tout se fabrique dans la machine d'essai, rien n'est installé sur ce PC.
 ## Les mises à jour
 - `../cle/version.json` : version et date d'Arch de ce qu'on fabrique. Vérifier que la date existe sur archive.archlinux.org (certains jours manquent)
 - Tout fabriquer dans un conteneur jetable, comme GitHub : la commande est en tête de `../cle/atelier.sh`
-- Sortir une version : changer `version.json` et la version de l'app, écrire `../docs/versions/<version>.md`, pousser l'étiquette `v<version>`, attendre le workflow « Version ». Fabriquer l'app signée dans `../telephone/sortie/bismo-connect-<version>.apk`. Puis `../cle/publier.sh preparer "Nouveauté"…`, essayer la clé du brouillon, et `../cle/publier.sh envoyer`
+- Sortir une version : changer `version.json` et la version de l'app, écrire `../docs/versions/<version>.md`, pousser l'étiquette `v<version>`, attendre le workflow « Version ». Fabriquer l'app signée (`:app:assembleSiteRelease`) et la copier dans `../telephone/sortie/bismo-connect-<version>.apk`. Puis `../cle/publier.sh preparer "Nouveauté"…`, essayer la clé du brouillon, et `../cle/publier.sh envoyer`
 - `../cle/serveur` a la même forme que les téléchargements de GitHub : `maj/` annonce la dernière version, `maj-<version>/` contient ses paquets
 - Essayer : `essai-maj/serveur.py <adresse du pont docker>`, puis dans le terminal du PC simulé `curl <adresse>:8088/s/p | sudo sh` (adresse à ajuster dans `essai-maj/pose/p`). `essai-maj/dis.sh "commande"` lance alors une commande en root dans ce PC, `dis.sh "$(cat essai-maj/bilan.txt)"` fait le point
 - Ne jamais mettre cette « oreille » ailleurs que dans un PC simulé
@@ -44,7 +44,7 @@ Tout se fabrique dans la machine d'essai, rien n'est installé sur ce PC.
 ## Le téléphone
 L'app est dans `../telephone` (Android, « Bismo Connect »), le côté PC dans `../theme/telephone` : `bismo-lien` (le service, posé sur KDE Connect) et la fenêtre « Téléphone ». Rien ne passe par Internet.
 - Poser le côté PC dans la machine d'essai : `./copier-telephone.sh`. La fenêtre en photo : `./voir-telephone.sh x.png`
-- Fabriquer l'app : `cd ../telephone && JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-21-amd64-linux.2 ./gradlew :app:assembleDebug`, puis `./essai-telephone.sh adb install -r …/app-debug.apk`. `./gradlew --stop` rend la mémoire
+- Fabriquer l'app : `cd ../telephone && JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-21-amd64-linux.2 ./gradlew :app:assembleSiteDebug`, puis `./essai-telephone.sh adb install -r …/app-site-debug.apk`. `site` est l'app de bismo.thefoxy.me, sans les notifications (Play Protect la bloquerait) ; `play` est celle du Play Store, avec tout. `./gradlew --stop` rend la mémoire
 - Téléphone simulé : `./essai-telephone.sh allumer` (reste au premier plan), `ponts` (relie les deux machines simulées), `lier` (sans caméra), `viser` (met un vrai code, pris de travers, devant la caméra ; puis toucher « Scanner le code »), `photo x.png`, `adb …`
 - `lier` et `viser` ont besoin du lien en clair, donné seulement si le service tourne avec `BISMO_ESSAI=1` (`~/.config/systemd/user/bismo-lien.service.d/essai.conf` dans la machine d'essai). Ne jamais livrer ce réglage
 - Un code sert une seule fois et vit 10 minutes

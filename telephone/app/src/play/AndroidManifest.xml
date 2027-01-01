@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- seulement ici : hors du Play Store, Play Protect bloque les apps qui lisent les notifications -->
+    <application>
+        <service android:name=".Ecoute" android:exported="false" android:label="Bismo Connect" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+    </application>
+</manifest>

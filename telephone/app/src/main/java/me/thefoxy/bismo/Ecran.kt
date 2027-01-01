@@ -70,7 +70,7 @@ private val Glisse = CubicBezierEasing(.45f, .05f, .15f, 1f)
         fun px(v: Float) = v * d.density
         val debut by animateFloatAsState(px(haut.value + if (m != null) 208f else 124f), spring(.8f, 220f), label = "")
         val kubi = px(118f) + bas.value * d.density * .5f
-        val pas = (H - debut - kubi) / 5f
+        val pas = (H - debut - kubi) / COUCHES.size
         val p = o.value
 
         // l'en-tête s'efface vers le haut
@@ -88,10 +88,10 @@ private val Glisse = CubicBezierEasing(.45f, .05f, .15f, 1f)
         }
 
         val bandes = bandes()
-        repeat(5) { k ->
+        COUCHES.forEachIndexed { rang, k ->
             val moi = k == dernier
             // la couche touchée se redresse et remplit l'écran ; celles d'au-dessus partent en haut, celles d'en dessous en bas
-            val y0 = debut + pas * k; val marge = px(70f)
+            val y0 = debut + pas * rang; val marge = px(70f)
             val y = when { moi -> y0 + (-marge - y0) * p; k < dernier -> y0; else -> y0 + (H + marge - y0) * p }
             val a = if (moi) Angles[k] * (1 - p) else Angles[k]
             Canvas(Modifier.fillMaxSize()) {
@@ -141,6 +141,8 @@ fun etat() = when (Etat.lien) {
     Lien.CHERCHE -> t("Je le cherche…", "Looking for it…")
     Lien.AUCUN -> t("Éteint, ou sur un autre Wi-Fi", "Off, or on another Wi-Fi")
 }
+/** Les couches montrées, par leur numéro : sans les notifications (3) dans l'app du site. */
+private val COUCHES = if (Ecoute.POSSIBLE) listOf(0, 1, 2, 3, 4) else listOf(0, 1, 2, 4)
 private fun bandes() = listOf(
     Triple(Traits.photo, "Photos", when { !Photos.permises() || !Reglages.photosAuto -> t("Les ranger sur le PC", "Keep them on your PC"); Etat.photosReste > 0 -> t("Encore ${Etat.photosReste} à copier", "${Etat.photosReste} left to copy"); Etat.photosReste == 0 && Etat.photosTotal > 0 -> t("Tout est sur le PC", "All on your PC"); else -> t("Copie automatique", "Automatic copy") }),
     Triple(Traits.fichier, t("Fichiers", "Files"), t("Envoyer ou recevoir", "Send or receive")),
