@@ -9,7 +9,7 @@
 ## 2. Préparer la clé USB
 Tout ce que contient la clé sera effacé.
 1. Télécharge `bismo-….iso` et `bismo-….iso.sha256` depuis la page des versions.
-2. Vérifie le fichier. Windows : `certutil -hashfile bismo-2027.1.iso SHA256`. Linux : `sha256sum -c bismo-2027.1.iso.sha256`.
+2. Vérifie le fichier. Windows : `certutil -hashfile bismo-2027.2.iso SHA256`. Linux : `sha256sum -c bismo-2027.2.iso.sha256`.
 3. Écris l'image avec [balenaEtcher](https://etcher.balena.io), [Rufus](https://rufus.ie) (choisis « Image DD » s'il le demande) ou GNOME Disques.
 
 ## 3. Démarrer dessus

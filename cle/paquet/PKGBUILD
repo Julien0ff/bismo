@@ -5,8 +5,8 @@ pkgrel=1
 pkgdesc="Le bureau Bismo"
 arch=(x86_64)
 license=(GPL-3.0-or-later OFL-1.1)
-depends=(plasma-desktop plasma-workspace kwin kdecoration systemsettings sddm plymouth plasma-nm plasma-pa powerdevil power-profiles-daemon bluedevil bluez accountsservice kscreen qt6-multimedia qt6-multimedia-ffmpeg qt6-tools explore-bin python libnotify btrfs-progs kdeconnect python-gobject qrencode xdg-desktop-portal-kde)
-makedepends=(cmake extra-cmake-modules)
+depends=(plasma-desktop plasma-workspace kwin kdecoration systemsettings sddm plymouth plasma-nm plasma-pa powerdevil power-profiles-daemon bluedevil bluez accountsservice kscreen qt6-multimedia qt6-multimedia-ffmpeg qt6-tools explore-bin python libnotify btrfs-progs kdeconnect android-tools python-gobject clamav qrencode xdg-desktop-portal-kde)
+makedepends=(cmake extra-cmake-modules plasma-wayland-protocols)
 options=(!debug)
 install=bismo.install
 backup=(etc/bismo/maj.conf)
@@ -46,7 +46,9 @@ package() {
   install -Dm644 maj/49-bismo-maj.rules "$s/polkit-1/rules.d/49-bismo-maj.rules"; install -Dm644 maj/maj.conf "$pkgdir/etc/bismo/maj.conf"; install -Dm644 maj/bismo-mises-a-jour.desktop -t "$s/applications/"
   install -Dm644 maj/cles/bismo.gpg maj/cles/bismo-trusted -t "$s/pacman/keyrings/"
   # le téléphone
-  install -m755 telephone/bismo-lien telephone/bismo-telephone "$pkgdir/usr/bin/"; install -Dm644 telephone/qml/*.qml -t "$s/bismo/telephone/"; install -Dm644 telephone/bismo-lien.service -t "$pkgdir/usr/lib/systemd/user/"
+  install -m755 telephone/bismo-lien telephone/bismo-cable telephone/bismo-telephone "$pkgdir/usr/bin/"; install -Dm644 telephone/qml/*.qml -t "$s/bismo/telephone/"; install -Dm644 telephone/partage.py telephone/cable.py -t "$pkgdir/usr/lib/bismo/"; install -Dm644 telephone/bismo-lien.service -t "$pkgdir/usr/lib/systemd/user/"
+  install -m755 stockage/bismo-stockage "$pkgdir/usr/bin/"; install -Dm644 stockage/menage.py -t "$pkgdir/usr/lib/bismo/"; install -Dm644 stockage/qml/*.qml -t "$s/bismo/stockage/"; install -Dm644 stockage/bismo-stockage.desktop -t "$s/applications/"
+  install -m755 personnaliser/bismo-barre "$pkgdir/usr/bin/"; install -Dm644 personnaliser/qml/*.qml -t "$s/bismo/personnaliser/"; install -Dm644 personnaliser/bismo-barre.desktop -t "$s/applications/"
   install -Dm644 telephone/bismo-telephone.desktop -t "$s/applications/"; install -Dm644 telephone/kdeconnect.notifyrc -t "$pkgdir/usr/local/share/knotifications6/"
   chmod -R u=rwX,go=rX "$pkgdir/usr/share" "$pkgdir/etc"; find "$pkgdir" -name '*.orig' -delete
 }

@@ -2,7 +2,7 @@
 # Signe et met en ligne une version que GitHub vient de fabriquer. Les clés de signature ne quittent jamais ce PC.
 # Usage : publier.sh cle                   crée la clé de signature (une seule fois)
 #         publier.sh preparer "nouveauté"…  prend les paquets fabriqués par GitHub pour cette version, et les signe dans cle/serveur
-#         publier.sh envoyer               ajoute l'app signée, met la version en ligne, puis l'annonce aux PC déjà installés
+#         publier.sh envoyer               ajoute les deux apps signées, met la version en ligne, puis l'annonce aux PC déjà installés
 # La version et la date d'Arch viennent de version.json. Avant : pousser l'étiquette v<version> et attendre la fin du workflow « Version ».
 set -euo pipefail
 d="$(cd "$(dirname "$0")" && pwd)"; o="$d/serveur"; depot=Julien0ff/bismo; export GNUPGHOME="${BISMO_CLES:-$HOME/.local/share/bismo-signature}"
@@ -29,17 +29,20 @@ case "${1:-}" in
     gpg --batch --yes --detach-sign -o "$o/maj/version.json.sig" "$o/maj/version.json"
     mv "$t" "$m"; ls -la "$m"; cat "$o/maj/version.json" ;;
   envoyer)
-    app="$d/../telephone/sortie/bismo-connect-$v.apk"
-    for f in "$m/bismo.db.sig" "$app"; do [ -f "$f" ] || { echo "Il manque $f"; exit 1; }; done
+    app="$d/../telephone/sortie/bismo-connect-$v.apk"; complet="$d/../telephone/sortie/bismo-connect-complet-$v.apk" # complet : avec les notifications, posé par le câble depuis le PC
+    for f in "$m/bismo.db.sig" "$app" "$complet"; do [ -f "$f" ] || { echo "Il manque $f"; exit 1; }; done
     [ "$(jq -r .version "$o/maj/version.json")" = "$v" ] || { echo "maj/version.json ne parle pas de $v"; exit 1; }
     gh release view "v$v" -R $depot --json assets --jq '.assets[].name' | grep -qx "bismo-$v.iso" || { echo "La clé n'est pas encore dans le brouillon v$v"; exit 1; }
-    gh release upload "v$v" -R $depot "$app" --clobber
+    code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' "$d/../telephone/app/build.gradle.kts")
+    jq -cn --argjson c "$code" --arg s "$(sha256sum "$complet" | cut -d' ' -f1)" --arg f "v$v/${complet##*/}" '{code: $c, sha256: $s, fichier: $f}' > "$o/maj/app.json"
+    gpg --batch --yes --detach-sign -o "$o/maj/app.json.sig" "$o/maj/app.json"
+    gh release upload "v$v" -R $depot "$app" "$complet" --clobber
     gh release view "maj-$v" -R $depot >/dev/null 2>&1 || gh release create "maj-$v" -R $depot --prerelease --title "Mise à jour $v (pour les PC)" --notes "Les paquets que Bismo télécharge tout seul. Pour installer Bismo, prends plutôt la version [$v](https://github.com/$depot/releases/tag/v$v)."
     gh release upload "maj-$v" -R $depot "$m"/* --clobber
     gh release edit "v$v" -R $depot --draft=false --latest
     # en dernier : c'est ce qui annonce la version aux PC installés
     gh release view maj -R $depot >/dev/null 2>&1 || gh release create maj -R $depot --prerelease --title "Dernière mise à jour (pour les PC)" --notes "Ce que Bismo consulte pour savoir s'il est à jour."
-    gh release upload maj -R $depot "$o/maj/version.json.sig" "$o/maj/version.json" --clobber
+    gh release upload maj -R $depot "$o/maj/app.json.sig" "$o/maj/app.json" "$o/maj/version.json.sig" "$o/maj/version.json" --clobber
     gh workflow run Site -R $depot # le bouton « Télécharger » du site passe à cette version
     echo "En ligne : https://github.com/$depot/releases/tag/v$v" ;;
   *) sed -n 2,6p "$0"; exit 1 ;;

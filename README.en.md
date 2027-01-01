@@ -10,7 +10,7 @@ Bismo keeps Arch light and removes the scary parts: no terminal to install it, n
 
 - **Seven questions to install**, next to Windows, on the whole disk, or just to try.
 - **Tested, reversible updates.** The system is copied first. If it no longer starts, it goes back on its own.
-- **Your phone, connected without an account.** Scan a code: photos, files, clipboard and remote control go over your Wi-Fi, encrypted.
+- **Your phone, connected without an account.** Scan a code: photos, files, clipboard and remote control go over your Wi-Fi, encrypted. Notifications too, after plugging your phone in once.
 - **One consistent design** for icons, sounds, wallpapers, animations and the login screen.
 
 **You need** a 64-bit UEFI PC with **Secure Boot turned off** and a USB stick of 4 GB or more. The phone app needs Android 10 or later. The system is available in French and English; the guides and code comments are in French for now.

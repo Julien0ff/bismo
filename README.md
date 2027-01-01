@@ -11,7 +11,7 @@ Bismo reprend la légèreté d'Arch et enlève ce qui fait peur : pas de termina
 ## Ce qu'il y a dedans
 - **Une installation en sept questions**, depuis la clé USB. À côté de Windows, sur tout le disque, ou juste pour essayer.
 - **Des mises à jour testées et réversibles.** Le système est copié avant chaque mise à jour. S'il ne démarre plus, il revient seul en arrière.
-- **Ton téléphone relié sans compte.** Un code à scanner, et photos, fichiers, copier-coller et télécommande passent par ton Wi-Fi, chiffrés.
+- **Ton téléphone relié sans compte.** Un code à scanner, et photos, fichiers, copier-coller et télécommande passent par ton Wi-Fi, chiffrés. Tes notifications aussi, en branchant le téléphone une fois.
 - **Un bureau dessiné d'un bloc :** icônes, sons, fonds, animations et écran de connexion.
 - **[Explore](https://explore.thefoxy.me)** comme navigateur, et Flathub pour les apps.
 

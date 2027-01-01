@@ -62,7 +62,7 @@ pose('nouveautes.html',simple('nouveautes','Les nouveautés','Ce qui change, ver
 pose('confidentialite.html',simple('confidentialite','Confidentialité','Ce que Bismo envoie, et à qui.',['#ff8fcb','#f0459f'],lis('site/pages/confidentialite.md'),false));
 pose('charte.html',lis('marque/charte.html').replace('aria-label="Parties">','aria-label="Parties"><a href="./" style="background:#5b32dd">Retour au site</a>'));
 for(const f of fs.readdirSync(path.join(R,'marque/polices')))copie('marque/polices/'+f,'polices/'+f);for(const f in TOUT)copie(`marque/logo/${f}.svg`,`logo/${f}.svg`);
-for(const [f] of IC)copie(`theme/paquet/icons/Bismo/apps/scalable/${f}.svg`,`icones/${f}.svg`);for(const f of['accueil','menu','telephone','connect','app'])copie(`docs/images/${f}.webp`,`images/${f}.webp`);
+for(const [f] of IC)copie(`theme/paquet/icons/Bismo/apps/scalable/${f}.svg`,`icones/${f}.svg`);for(const f of['accueil','menu','telephone','connect','app','cable'])copie(`docs/images/${f}.webp`,`images/${f}.webp`);
 for(const f of['partage.png','icone.png'])if(fs.existsSync(path.join(__dirname,f)))copie('site/'+f,'images/'+f);
 const P=fs.readdirSync(O).filter(f=>f.endsWith('.html'));pose('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${P.map(f=>`<url><loc>${SITE}${f==='index.html'?'':f}</loc></url>`).join('')}</urlset>`);pose('robots.txt',`User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
 // aucun lien interne cassé
